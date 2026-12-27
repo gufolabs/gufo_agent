@@ -1,7 +1,6 @@
 # mkdocs requirements
-mkdocs-material==8.5.8
-mkdocstrings[python]==0.19.0
-mkdocs-gen-files==0.4.0
-mkdocs-literate-nav==0.5.0
-mkdocs-section-index==0.3.4
-mkdocs-macros-plugin==0.7.0
+mkdocs-material==9.5.44
+mkdocstrings[python]==0.27.0
+mkdocs-gen-files==0.5.0
+mkdocs-literate-nav==0.6.1
+mkdocs-section-index==0.3.9
