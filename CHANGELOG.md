@@ -23,3 +23,4 @@ To see unreleased changes, please see the
 * Replace `lazy_static` with `std::sync::OnceLock` in `tos` and `procstat`
 * Bump `thiserror` from 1 to 2
 * Bump `env_logger` from 0.10 to 0.11
+* Bump `gethostname` from 0.4 to 1.0
