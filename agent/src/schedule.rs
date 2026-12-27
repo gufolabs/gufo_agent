@@ -1,12 +1,11 @@
 // --------------------------------------------------------------------
 // Gufo Agent: Schedule
 // --------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // --------------------------------------------------------------------
 
 use crate::{CollectorConfig, Collectors, MetricsData, SenderCommand};
 use common::{AgentError, Label, Labels, Measure};
-use rand::Rng;
 use relabel::RelabelRuleset;
 use std::sync::Arc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -53,7 +52,7 @@ impl Schedule {
         let delay: u64 = if self.collector.is_random_offset() {
             // Sleep random time to prevent spikes of load
             let max_delay = self.interval * 1_000_000_000;
-            rand::thread_rng().gen_range(0..max_delay)
+            rand::random_range(0..max_delay)
         } else {
             0
         };

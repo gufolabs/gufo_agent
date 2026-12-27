@@ -13,3 +13,7 @@ To see unreleased changes, please see the
 ### Added:
 
 * Initial release
+
+### Changed:
+
+* Bump `rand` from 0.8 to 0.10

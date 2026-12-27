@@ -1,14 +1,13 @@
 // --------------------------------------------------------------------
 // Gufo Agent: twamp_reflector collector implementation
 // --------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // --------------------------------------------------------------------
 
 use async_trait::async_trait;
 use bytes::Bytes;
 use common::{counter, AgentError, Collectable, Measure};
 use connection::Connection;
-use rand::Rng;
 use serde::Deserialize;
 use std::convert::TryFrom;
 use std::net::SocketAddr;
@@ -214,8 +213,8 @@ impl ClientSession {
     async fn send_server_greeting(&mut self) -> Result<(), AgentError> {
         log::debug!("[{}] Sending Server-Greeting", self.addr);
         // Send Server-Greeting
-        let challenge = rand::thread_rng().gen::<[u8; 16]>();
-        let salt = rand::thread_rng().gen::<[u8; 16]>();
+        let challenge = rand::random::<[u8; 16]>();
+        let salt = rand::random::<[u8; 16]>();
         let sg = ServerGreeting {
             modes: MODE_UNAUTHENTICATED,
             challenge: Bytes::copy_from_slice(&challenge),
@@ -244,7 +243,7 @@ impl ClientSession {
 
     async fn send_server_start(&mut self) -> Result<(), AgentError> {
         log::debug!("Sending Server-Start");
-        let server_iv = rand::thread_rng().gen::<[u8; 16]>();
+        let server_iv = rand::random::<[u8; 16]>();
         let ss = ServerStart {
             accept: 0,
             server_iv: Bytes::copy_from_slice(&server_iv),
