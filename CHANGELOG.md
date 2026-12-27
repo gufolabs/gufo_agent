@@ -22,3 +22,4 @@ To see unreleased changes, please see the
 * Update workspace to 2024 edition
 * Replace `lazy_static` with `std::sync::OnceLock` in `tos` and `procstat`
 * Bump `thiserror` from 1 to 2
+* Bump `env_logger` from 0.10 to 0.11
