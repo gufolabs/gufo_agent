@@ -26,7 +26,7 @@ pgbouncer = {path = "../collectors/pgbouncer"}
 postgres = {path = "../collectors/postgres"}
 postgres_query = {path = "../collectors/postgres_query"}
 procstat = {path = "../collectors/procstat"}
-rand = "0.8"
+rand = "0.10"
 redis = {path = "../collectors/redis"}
 relabel = {path = "../proto/relabel"}
 scrape = {path = "../collectors/scrape"}
