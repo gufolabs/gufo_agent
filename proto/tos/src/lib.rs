@@ -1,15 +1,17 @@
 // ---------------------------------------------------------------------
 // GufoAgent: ToS/DSCP manipulation
 // ---------------------------------------------------------------------
-// Copyright (C) 2021-2023 The NOC Project
+// Copyright (C) 2021-2026 The NOC Project
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
-use lazy_static::lazy_static;
 use std::collections::HashMap;
+use std::sync::OnceLock;
 
-lazy_static! {
-    static ref DSCP_TO_TOS_MAP: HashMap<&'static str, u8> = {
+static DSCP_TO_TOS_MAP: OnceLock<HashMap<&'static str, u8>> = OnceLock::new();
+
+fn dscp_to_tos_map() -> &'static HashMap<&'static str, u8> {
+    DSCP_TO_TOS_MAP.get_or_init(|| {
         let mut m = HashMap::new();
         m.insert("be", 0);
         m.insert("cp1", 1);
@@ -76,8 +78,13 @@ lazy_static! {
         m.insert("cp62", 62);
         m.insert("cp63", 63);
         m
-    };
-    static ref TOS_TO_DSCP_MAP: HashMap<u8, &'static str> = {
+    })
+}
+
+static TOS_TO_DSCP_MAP: OnceLock<HashMap<u8, &'static str>> = OnceLock::new();
+
+fn tos_to_dscp_map() -> &'static HashMap<u8, &'static str> {
+    TOS_TO_DSCP_MAP.get_or_init(|| {
         let mut m = HashMap::new();
         m.insert(0, "be");
         m.insert(1, "cp1");
@@ -144,15 +151,15 @@ lazy_static! {
         m.insert(62, "cp62");
         m.insert(63, "cp63");
         m
-    };
+    })
 }
 
 pub fn dscp_to_tos(dscp: String) -> Option<u8> {
-    DSCP_TO_TOS_MAP.get(dscp.as_str()).copied()
+    dscp_to_tos_map().get(dscp.as_str()).copied()
 }
 
 pub fn tos_to_dscp(tos: u8) -> Option<&'static str> {
-    TOS_TO_DSCP_MAP.get(&tos).copied()
+    tos_to_dscp_map().get(&tos).copied()
 }
 
 #[cfg(test)]
