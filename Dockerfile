@@ -1,4 +1,4 @@
-FROM python:3.11-slim-bullseye AS dev
+FROM python:3.15-slim-trixie AS dev
 COPY .requirements tools/build/setup-rust.sh /tmp
 ENV \
     PATH=/usr/local/cargo/bin:$PATH\
@@ -18,7 +18,7 @@ RUN \
     && rustup component add\
     rust-analysis\
     rust-src \
-    rls\
+    rust-analyzer\
     clippy\
     rustfmt\
     && pip install --upgrade pip\

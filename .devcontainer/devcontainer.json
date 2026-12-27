@@ -45,10 +45,6 @@
         "redhat.vscode-yaml",
         "rust-lang.rust-analyzer",
         "charliermarsh.ruff",
-    ],
-    "mounts": [
-        // mount `target` as volume to mitigate transient errors on MacOS
-        "source=${localWorkspaceFolderBasename}-target,target=${containerWorkspaceFolder}/target,type=volume"
     ]
     // "workspaceFolder": "/workspaces/gufo_agent"
 }
