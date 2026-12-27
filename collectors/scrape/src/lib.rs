@@ -8,8 +8,8 @@ mod sd;
 
 use async_trait::async_trait;
 use common::{AgentError, AgentResult, Collectable, Label, Measure};
-use openmetrics::{parse, ParseConfig};
-use sd::{Sd, SdConfig, ServiceDiscovery, LABEL_ADDRESS};
+use openmetrics::{ParseConfig, parse};
+use sd::{LABEL_ADDRESS, Sd, SdConfig, ServiceDiscovery};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use tokio::{sync::Semaphore, task::JoinSet};

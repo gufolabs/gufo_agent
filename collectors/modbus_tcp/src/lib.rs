@@ -10,8 +10,8 @@ use common::{Labels, LabelsConfig};
 use modbus::{ModbusFormat, RegisterType};
 use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
-use tokio::time::{timeout, Duration};
-use tokio_modbus::{client::tcp::connect_slave, prelude::Reader, Address, Quantity, Slave};
+use tokio::time::{Duration, timeout};
+use tokio_modbus::{Address, Quantity, Slave, client::tcp::connect_slave, prelude::Reader};
 
 const DEFAULT_SLAVE: u8 = 255;
 const DEFAULT_FIRST_REFERENCE: u16 = 0;

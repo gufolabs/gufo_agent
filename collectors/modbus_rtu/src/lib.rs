@@ -9,8 +9,8 @@ use common::{AgentError, Collectable, Measure};
 use common::{Labels, LabelsConfig};
 use modbus::{ModbusFormat, RegisterType};
 use serde::{Deserialize, Serialize};
-use tokio::time::{timeout, Duration};
-use tokio_modbus::{client::rtu::attach_slave, prelude::Reader, Slave};
+use tokio::time::{Duration, timeout};
+use tokio_modbus::{Slave, client::rtu::attach_slave, prelude::Reader};
 use tokio_serial::{DataBits, Parity, SerialPortBuilderExt, StopBits};
 
 const DEFAULT_BAUD_RATE: u32 = 115_200;

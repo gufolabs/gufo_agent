@@ -9,8 +9,8 @@ use common::{AgentError, Collectable, Labels, Measure};
 use futures::TryStreamExt;
 use serde::{Deserialize, Serialize};
 use sqlx::{
-    mysql::{MySqlConnectOptions, MySqlConnection},
     Connection, Row,
+    mysql::{MySqlConnectOptions, MySqlConnection},
 };
 
 // Collector config

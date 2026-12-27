@@ -5,8 +5,8 @@
 // --------------------------------------------------------------------
 
 use async_trait::async_trait;
-use common::{counter, AgentError, Collectable, Measure};
-use openmetrics::{parse, ParseConfig};
+use common::{AgentError, Collectable, Measure, counter};
+use openmetrics::{ParseConfig, parse};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::process::Stdio;

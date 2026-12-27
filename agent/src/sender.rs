@@ -84,7 +84,7 @@ impl TryFrom<&SenderConfig> for Sender {
                     None => {
                         return Err(AgentError::ConfigurationError(
                             "`sender.key_path` must be set for HTTPS endpoint".to_string(),
-                        ))
+                        ));
                     }
                 };
                 // Check key_path is readable
@@ -99,7 +99,7 @@ impl TryFrom<&SenderConfig> for Sender {
                     None => {
                         return Err(AgentError::ConfigurationError(
                             "`sender.cert_path` must be set for HTTPS endpoint".to_string(),
-                        ))
+                        ));
                     }
                 };
                 // Check cert_path is readable

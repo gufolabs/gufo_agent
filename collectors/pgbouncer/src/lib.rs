@@ -6,11 +6,11 @@
 
 use async_trait::async_trait;
 use bigdecimal::{BigDecimal, ToPrimitive};
-use common::{counter, counter_f, AgentError, Collectable, Measure};
+use common::{AgentError, Collectable, Measure, counter, counter_f};
 use serde::{Deserialize, Serialize};
 use sqlx::{
-    postgres::{PgConnectOptions, PgConnection},
     Connection, Executor, Row,
+    postgres::{PgConnectOptions, PgConnection},
 };
 
 // Collector config
@@ -53,8 +53,16 @@ counter!(
     "Total volume in bytes of network traffic sent by pgbouncer",
     db
 );
-counter_f!(pgb_total_xact_time,"Total number of seconds spent by pgbouncer when connected to PostgreSQL in a transaction, either idle in transaction or executing queries", db);
-counter_f!(pgb_total_query_time, "Total number of seconds spent by pgbouncer when actively connected to PostgreSQL, executing queries", db);
+counter_f!(
+    pgb_total_xact_time,
+    "Total number of seconds spent by pgbouncer when connected to PostgreSQL in a transaction, either idle in transaction or executing queries",
+    db
+);
+counter_f!(
+    pgb_total_query_time,
+    "Total number of seconds spent by pgbouncer when actively connected to PostgreSQL, executing queries",
+    db
+);
 counter_f!(
     pgb_total_wait_time,
     "Time spent by clients waiting for a server, in seconds",

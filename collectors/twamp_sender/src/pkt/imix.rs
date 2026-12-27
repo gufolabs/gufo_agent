@@ -5,7 +5,7 @@
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
-use super::{GetPacket, Packet, NS};
+use super::{GetPacket, NS, Packet};
 use common::AgentError;
 use serde::Deserialize;
 use std::convert::TryFrom;
@@ -62,8 +62,8 @@ const IMIX_ROUND: u64 =
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pkt::{GetPacket, PacketModel};
     use crate::Config;
+    use crate::pkt::{GetPacket, PacketModel};
 
     #[test]
     fn test_imix_model() {

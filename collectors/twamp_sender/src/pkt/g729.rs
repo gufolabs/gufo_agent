@@ -5,7 +5,7 @@
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
-use super::{GetPacket, Packet, NS};
+use super::{GetPacket, NS, Packet};
 use common::AgentError;
 use emodel::{CodecEModel, G729_CODEC_EMODEL};
 use serde::Deserialize;
@@ -44,8 +44,8 @@ impl GetPacket for G729Model {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pkt::{GetPacket, PacketModel};
     use crate::Config;
+    use crate::pkt::{GetPacket, PacketModel};
 
     #[test]
     fn test_g729_model() {

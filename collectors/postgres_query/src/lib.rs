@@ -10,8 +10,8 @@ use common::{AgentError, AgentResult, Collectable, Label, Labels, LabelsConfig, 
 use futures::TryStreamExt;
 use serde::{Deserialize, Serialize};
 use sqlx::{
-    postgres::{PgConnectOptions, PgConnection, PgRow},
     Column, Connection, Row, TypeInfo,
+    postgres::{PgConnectOptions, PgConnection, PgRow},
 };
 
 // Collector config
@@ -210,7 +210,7 @@ impl TryFrom<(&QueryItem, &PgRow)> for RowFields {
                 return Err(AgentError::InternalError(format!(
                     "unsupported column type {}",
                     value_column.type_info().name()
-                )))
+                )));
             }
         };
         // Process label_columns if any

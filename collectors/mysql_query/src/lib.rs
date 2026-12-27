@@ -10,8 +10,8 @@ use common::{AgentError, AgentResult, Collectable, Label, Labels, LabelsConfig, 
 use futures::TryStreamExt;
 use serde::{Deserialize, Serialize};
 use sqlx::{
-    mysql::{MySqlConnectOptions, MySqlConnection, MySqlRow},
     Column, Connection, Row, TypeInfo,
+    mysql::{MySqlConnectOptions, MySqlConnection, MySqlRow},
 };
 
 // Collector config
@@ -206,7 +206,7 @@ impl TryFrom<(&QueryItem, &MySqlRow)> for RowFields {
                 return Err(AgentError::InternalError(format!(
                     "unsupported column type {}",
                     value_column.type_info().name()
-                )))
+                )));
             }
         };
         // Process label_columns if any

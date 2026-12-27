@@ -6,13 +6,13 @@
 
 use common::{AgentError, AgentResult};
 use nom::{
+    IResult,
     branch::alt,
     bytes::complete::tag,
     character::complete::{alpha1, alphanumeric1, digit1, line_ending, not_line_ending},
     combinator::{opt, recognize},
     multi::{many0, many0_count},
     sequence::{pair, separated_pair, tuple},
-    IResult,
 };
 
 #[derive(Debug)]
