@@ -38,7 +38,7 @@ impl TryFrom<&RelabelRuleConfig> for DropIfEqualRule {
             None => {
                 return Err(AgentError::ConfigurationError(
                     "'source_labels' must be set".to_string(),
-                ))
+                ));
             }
         };
         Ok(DropIfEqualRule { source_labels })

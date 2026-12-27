@@ -5,7 +5,7 @@
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
-use crate::{NtpTimeStamp, CMD_REQUEST_TW_SESSION, MBZ};
+use crate::{CMD_REQUEST_TW_SESSION, MBZ, NtpTimeStamp};
 use bytes::{Buf, BufMut, BytesMut};
 use common::AgentError;
 use frame::{FrameReader, FrameWriter};

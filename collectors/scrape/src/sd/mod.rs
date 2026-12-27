@@ -12,9 +12,9 @@ use async_trait::async_trait;
 use common::{AgentError, AgentResult, Label};
 use consul::{ConsulSd, ConsulSdConfig};
 use dns::{DnsSd, DnsSdConfig};
-use r#static::{StaticSd, StaticSdConfig};
 use relabel::{ActionResult, ActiveLabels, RelabelRuleConfig, RelabelRuleset, Relabeler};
 use serde::{Deserialize, Serialize};
+use r#static::{StaticSd, StaticSdConfig};
 
 const DEFAULT_SCHEMA: &str = "http";
 const DEFAULT_PATH: &str = "/metrics";

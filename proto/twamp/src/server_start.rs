@@ -5,7 +5,7 @@
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
-use super::{NtpTimeStamp, MBZ};
+use super::{MBZ, NtpTimeStamp};
 use bytes::{Buf, BufMut, Bytes, BytesMut};
 use common::AgentError;
 use frame::{FrameReader, FrameWriter};

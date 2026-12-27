@@ -6,7 +6,7 @@
 
 use async_trait::async_trait;
 use cfg_if::cfg_if;
-use common::{gauge, AgentError, Collectable, ConfigDiscoveryOpts, ConfigItem, Measure};
+use common::{AgentError, Collectable, ConfigDiscoveryOpts, ConfigItem, Measure, gauge};
 use serde::{Deserialize, Serialize};
 use systemstat::{Platform, PlatformMemory, System};
 

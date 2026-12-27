@@ -56,7 +56,7 @@ impl TryFrom<&RelabelRuleConfig> for RelabelRule {
                     return Err(AgentError::ConfigurationError(format!(
                         "invalid action: {}",
                         action
-                    )))
+                    )));
                 }
             },
             None => RelabelRule::Replace(ReplaceRule::try_from(value)?),

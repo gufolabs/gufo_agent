@@ -6,7 +6,7 @@
 
 use async_trait::async_trait;
 use bytes::Bytes;
-use common::{counter, AgentError, Collectable, Measure};
+use common::{AgentError, Collectable, Measure, counter};
 use connection::Connection;
 use serde::Deserialize;
 use std::convert::TryFrom;
@@ -15,14 +15,14 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::{
     net::{TcpListener, TcpStream},
-    sync::{mpsc, oneshot, RwLock},
+    sync::{RwLock, mpsc, oneshot},
     task::JoinHandle,
     time::timeout,
 };
 use twamp::{
-    AcceptSession, NtpTimeStamp, RequestTwSession, ServerGreeting, ServerStart, SetupResponse,
-    StartAck, StartSessions, StopSessions, TestRequest, TestResponse, DEFAULT_COUNT,
-    MODE_UNAUTHENTICATED,
+    AcceptSession, DEFAULT_COUNT, MODE_UNAUTHENTICATED, NtpTimeStamp, RequestTwSession,
+    ServerGreeting, ServerStart, SetupResponse, StartAck, StartSessions, StopSessions, TestRequest,
+    TestResponse,
 };
 use udp::UdpConnection;
 

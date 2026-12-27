@@ -6,8 +6,8 @@
 
 use async_trait::async_trait;
 use common::{
-    counter, counter_f, gauge, gauge_f, AgentError, AgentResult, Collectable, ConfigDiscoveryOpts,
-    ConfigItem, Label, Labels, Measure,
+    AgentError, AgentResult, Collectable, ConfigDiscoveryOpts, ConfigItem, Label, Labels, Measure,
+    counter, counter_f, gauge, gauge_f,
 };
 use lazy_static::lazy_static;
 use ps::{Pid, Ps, PsFinder, QueryConf};

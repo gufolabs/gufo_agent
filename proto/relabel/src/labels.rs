@@ -1,7 +1,7 @@
 // --------------------------------------------------------------------
 // Gufo Agent: Active Labels
 // --------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // --------------------------------------------------------------------
 
 use common::{AgentError, Label, Labels, Measure};
@@ -121,7 +121,7 @@ impl ActiveLabels {
             self.rename(src, dst);
         }
     }
-    pub(crate) fn iter(&self) -> std::collections::btree_map::Iter<String, String> {
+    pub(crate) fn iter(&self) -> std::collections::btree_map::Iter<'_, String, String> {
         self.labels.iter()
     }
 }

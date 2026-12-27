@@ -5,7 +5,7 @@
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
-use super::{GetPacket, Packet, NS};
+use super::{GetPacket, NS, Packet};
 use common::AgentError;
 use serde::Deserialize;
 use std::hash::Hash;
@@ -48,8 +48,8 @@ impl GetPacket for CbrModel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pkt::{GetPacket, PacketModel};
     use crate::Config;
+    use crate::pkt::{GetPacket, PacketModel};
 
     #[test]
     fn test_cbr_model() {
