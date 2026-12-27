@@ -1,7 +1,7 @@
 // --------------------------------------------------------------------
 // Gufo Agent: redis collector implementation
 // --------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // --------------------------------------------------------------------
 
 use async_trait::async_trait;
@@ -214,6 +214,7 @@ impl Collectable for Collector {
                 host: h,
                 port: p,
                 insecure: _,
+                tls_params: _,
             } => (h.clone(), p.to_string()),
             ConnectionAddr::Unix(_) => {
                 return Err(AgentError::InternalError(
