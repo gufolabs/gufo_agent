@@ -13,7 +13,7 @@ cpu = {path = "../collectors/cpu"}
 dns = {path = "../collectors/dns"}
 exec = {path = "../collectors/exec"}
 fs = {path = "../collectors/fs"}
-gethostname = "0.4"
+gethostname = "1.0"
 http = {path = "../collectors/http"}
 log = "0.4"
 memory = {path = "../collectors/memory"}
