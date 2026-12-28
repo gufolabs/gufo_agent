@@ -1,7 +1,7 @@
 // --------------------------------------------------------------------
 // Gufo Agent: mysql_query collector implementation
 // --------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // --------------------------------------------------------------------
 
 use async_trait::async_trait;
@@ -299,7 +299,11 @@ impl Collectable for Collector {
         let mut r = Vec::new();
         for item in self.items.iter() {
             let mut fields: Option<RowFields> = None;
-            let mut rows = sqlx::query(&item.query).persistent(false).fetch(&mut conn);
+            // The query is provided by the operator in the collector configuration;
+            // executing arbitrary SQL against the operator's own database is by design.
+            let mut rows = sqlx::query(sqlx::AssertSqlSafe(item.query.as_str()))
+                .persistent(false)
+                .fetch(&mut conn);
             while let Some(row) = rows
                 .try_next()
                 .await
