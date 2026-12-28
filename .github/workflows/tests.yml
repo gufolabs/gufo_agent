@@ -1,26 +1,34 @@
 name: Run Tests
 on:
   push:
-    paths:
-      - "**.rs"
-      - "**.toml"
+    paths: &affected-paths
+      - ".github/workflows/tests.yml"
+      - "tools/build/setup-rust.sh"
+      - "**/*.rs"
+      - "**/Cargo.toml"
+    branches:
+      - master
+  pull_request:
+    paths: *affected-paths
+    branches:
+      - master
+  release:
+    types: ["published"]
+permissions:
+  contents: read
+  pull-requests: write
 jobs:
   rust-tests:
-    runs-on: ubuntu-20.04
-    env:
-      RUST_ARCH: x86_64-unknown-linux-gnu
+    runs-on: ubuntu-24.04
     steps:
-      - name: Setup Environment
-        run: |
-          echo "CARGO_HOME=${HOME}/.cargo" >> $GITHUB_ENV
-          echo "RUSTUP_HOME=${HOME}/.rustup" >> $GITHUB_ENV
-          echo "${HOME}/.cargo/bin" >> $GITHUB_PATH
-
       - name: Checkout Repo
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Install Rust
-        run: ./tools/build/setup-rust.sh
+        uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: 1.101.0
+          components: clippy, rustfmt
 
       - name: Check Rust Format
         run: cargo fmt --check
