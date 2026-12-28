@@ -25,3 +25,4 @@ To see unreleased changes, please see the
 * Bump `env_logger` from 0.10 to 0.11
 * Bump `gethostname` from 0.4 to 1.0
 * Bump `nom` from 7.1 to 8.0
+* Bump `reqwest` from 0.11 to 0.13
