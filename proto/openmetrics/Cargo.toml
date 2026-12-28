@@ -5,4 +5,4 @@ version = "0.1.0"
 
 [dependencies]
 common = {path = "../../common"}
-nom = "7.1"
+nom = "8.0"

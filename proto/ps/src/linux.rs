@@ -1,13 +1,13 @@
 // --------------------------------------------------------------------
 // Gufo Agent: process utilities, linux-specific implementation
 // --------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // --------------------------------------------------------------------
 
 use crate::{ProcStat, PsFinder, QueryConf};
 use common::{AgentError, AgentResult};
 use nom::{
-    IResult,
+    IResult, Parser,
     branch::alt,
     bytes::complete::{is_not, tag},
     character::complete::{digit1, line_ending, space1},
@@ -223,42 +223,43 @@ fn parse_field<T: FromStr>(s: &str) -> Option<T> {
 fn parse_io_line(input: &str) -> IResult<&str, (&str, u64)> {
     let (input, t) = is_not(":")(input)?;
     let (input, _) = tag(": ")(input)?;
-    let (input, value) = map_res(digit1, |x: &str| x.parse::<u64>())(input)?;
-    let (input, _) = alt((line_ending, eof))(input)?;
+    let (input, value) = map_res(digit1, |x: &str| x.parse::<u64>()).parse(input)?;
+    let (input, _) = alt((line_ending, eof)).parse(input)?;
     Ok((input, (t, value)))
 }
 
 fn parse_io(input: &str) -> AgentResult<Vec<(&str, u64)>> {
-    let (_, r) =
-        many0(parse_io_line)(input).map_err(|e| AgentError::InternalError(e.to_string()))?;
+    let (_, r) = many0(parse_io_line)
+        .parse(input)
+        .map_err(|e| AgentError::InternalError(e.to_string()))?;
     Ok(r)
 }
 
 // /proc/<pid>/status parser
 fn parse_status_kb(input: &str) -> IResult<&str, Option<u64>> {
-    let (input, value) = map_res(digit1, |x: &str| x.parse::<u64>())(input)?;
-    let (input, _) = pair(space1, tag("kB"))(input)?;
-    let (input, _) = alt((line_ending, eof))(input)?;
+    let (input, value) = map_res(digit1, |x: &str| x.parse::<u64>()).parse(input)?;
+    let (input, _) = pair(space1, tag("kB")).parse(input)?;
+    let (input, _) = alt((line_ending, eof)).parse(input)?;
     Ok((input, Some(value)))
 }
 
 fn parse_status_num(input: &str) -> IResult<&str, Option<u64>> {
-    let (input, value) = map_res(digit1, |x: &str| x.parse::<u64>())(input)?;
-    let (input, _) = alt((line_ending, eof))(input)?;
+    let (input, value) = map_res(digit1, |x: &str| x.parse::<u64>()).parse(input)?;
+    let (input, _) = alt((line_ending, eof)).parse(input)?;
     Ok((input, Some(value)))
 }
 
 // Parse 4-digits of uid/gid
 fn parse_status_uids(input: &str) -> IResult<&str, Option<u64>> {
     let (input, uids) =
-        separated_list1(space1, map_res(digit1, |x: &str| x.parse::<u64>()))(input)?;
-    let (input, _) = alt((line_ending, eof))(input)?;
+        separated_list1(space1, map_res(digit1, |x: &str| x.parse::<u64>())).parse(input)?;
+    let (input, _) = alt((line_ending, eof)).parse(input)?;
     Ok((input, Some(uids[0])))
 }
 
 fn parse_status_str(input: &str) -> IResult<&str, Option<u64>> {
     let (input, _) = is_not("\n")(input)?;
-    let (input, _) = alt((line_ending, eof))(input)?;
+    let (input, _) = alt((line_ending, eof)).parse(input)?;
     Ok((input, None))
 }
 
@@ -275,13 +276,15 @@ fn parse_status_line(input: &str) -> IResult<&str, (&str, Option<u64>)> {
         parse_status_num,
         parse_status_uids,
         parse_status_str,
-    ))(input)?;
+    ))
+    .parse(input)?;
     Ok((input, (t, value)))
 }
 
 fn parse_status(input: &str) -> AgentResult<Vec<(&str, Option<u64>)>> {
-    let (_, r) =
-        many0(parse_status_line)(input).map_err(|e| AgentError::InternalError(e.to_string()))?;
+    let (_, r) = many0(parse_status_line)
+        .parse(input)
+        .map_err(|e| AgentError::InternalError(e.to_string()))?;
     Ok(r)
 }
 
