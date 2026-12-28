@@ -1,7 +1,7 @@
 // --------------------------------------------------------------------
 // Gufo Agent: modbus_tcp collector implementation
 // --------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // --------------------------------------------------------------------
 
 use async_trait::async_trait;
@@ -122,15 +122,18 @@ impl Collectable for Collector {
                     ctx.read_holding_registers(item.register, item.count),
                 )
                 .await?
+                .map_err(|e| AgentError::InternalError(e.to_string()))?
                 .map_err(|e| AgentError::InternalError(e.to_string()))?,
                 RegisterType::Input => timeout(
                     duration,
                     ctx.read_input_registers(item.register, item.count),
                 )
                 .await?
+                .map_err(|e| AgentError::InternalError(e.to_string()))?
                 .map_err(|e| AgentError::InternalError(e.to_string()))?,
                 RegisterType::Coil => timeout(duration, ctx.read_coils(item.register, item.count))
                     .await?
+                    .map_err(|e| AgentError::InternalError(e.to_string()))?
                     .map_err(|e| AgentError::InternalError(e.to_string()))?
                     .iter()
                     .map(|v| if *v { 1 } else { 0 })
