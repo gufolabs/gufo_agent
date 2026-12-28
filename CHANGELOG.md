@@ -30,4 +30,5 @@ To see unreleased changes, please see the
 * Bump `trust-dns-proto` and `trust-dns-resolver` from 0.22 to 0.23
 * Bump `redis` from 0.23 to 0.25
 * Bump `sqlx` from 0.8 to 0.9, wrapping operator-supplied query strings with `AssertSqlSafe` in `postgres_query` and `mysql_query`
+* Bump `redis` from 0.25 to 1.8, adapting to the new builder-based connection API and the multiplexed async connection
 * Replace `warp` with `axum` and `axum-server` for the OpenMetrics sender endpoints (HTTP and HTTPS with mTLS)

@@ -6,7 +6,9 @@
 
 use async_trait::async_trait;
 use common::{AgentError, AgentResult, Collectable, Measure, gauge, gauge_f, gauge_i};
-use redis_client::{Client, ConnectionAddr, ConnectionInfo, RedisConnectionInfo};
+use redis_client::{
+    Client, ConnectionAddr, ConnectionInfo, IntoConnectionInfo, RedisConnectionInfo,
+};
 use serde::{Deserialize, Serialize};
 mod parser;
 use parser::{InfoItem, InfoValue, parse};
@@ -181,15 +183,18 @@ impl TryFrom<Config> for Collector {
     type Error = AgentError;
 
     fn try_from(value: Config) -> Result<Self, Self::Error> {
-        let addr = ConnectionAddr::Tcp(value.host, value.port);
-        let redis = RedisConnectionInfo {
-            db: value.db,
-            username: value.user,
-            password: value.password,
-        };
-        Ok(Self {
-            conn_info: ConnectionInfo { addr, redis },
-        })
+        let mut redis = RedisConnectionInfo::default().set_db(value.db);
+        if let Some(user) = &value.user {
+            redis = redis.set_username(user);
+        }
+        if let Some(password) = &value.password {
+            redis = redis.set_password(password);
+        }
+        let conn_info = ConnectionAddr::Tcp(value.host, value.port)
+            .into_connection_info()
+            .map_err(|e| AgentError::InternalError(e.to_string()))?
+            .set_redis_settings(redis);
+        Ok(Self { conn_info })
     }
 }
 
@@ -204,11 +209,11 @@ impl Collectable for Collector {
         let client = Client::open(self.conn_info.clone())
             .map_err(|e| AgentError::InternalError(e.to_string()))?;
         let mut conn = client
-            .get_async_connection()
+            .get_multiplexed_async_connection()
             .await
             .map_err(|e| AgentError::InternalError(e.to_string()))?;
         //
-        let (host, port) = match &self.conn_info.addr {
+        let (host, port) = match self.conn_info.addr() {
             ConnectionAddr::Tcp(h, p) => (h.clone(), p.to_string()),
             ConnectionAddr::TcpTls {
                 host: h,
@@ -219,6 +224,11 @@ impl Collectable for Collector {
             ConnectionAddr::Unix(_) => {
                 return Err(AgentError::InternalError(
                     "unix sockets are not supported".to_string(),
+                ));
+            }
+            _ => {
+                return Err(AgentError::InternalError(
+                    "unsupported connection type".to_string(),
                 ));
             }
         };
