@@ -1,16 +1,24 @@
 // --------------------------------------------------------------------
 // Gufo Agent: Openmetrics sender implementation
 // --------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // --------------------------------------------------------------------
 
 use crate::{MetricsData, MetricsDb, SenderConfig};
-use common::{AgentError, Labels};
-use std::convert::Infallible;
-use std::fs;
-use std::net::SocketAddrV4;
+use axum::Router;
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum_server::tls_rustls::RustlsConfig;
+use common::{AgentError, AgentResult, Labels};
+use rustls::pki_types::{CertificateDer, PrivateKeyDer};
+use rustls::server::WebPkiClientVerifier;
+use rustls::{RootCertStore, ServerConfig};
+use std::fs::{self, File};
+use std::io::BufReader;
+use std::net::{SocketAddr, SocketAddrV4};
+use std::sync::Arc;
+use tokio::net::TcpListener;
 use tokio::sync::mpsc;
-use warp::{Filter, Reply};
 
 const CONTENT_TYPE: &str = "application/openmetrics-text; version=1.0.0; charset=utf-8";
 
@@ -202,31 +210,50 @@ impl Sender {
     fn run_http_endpoint(&self) {
         if let Some(http) = &self.http {
             let listen = http.listen;
-            let path = String::from(&self.path[1..]);
+            let route = format!("/{}", &self.path[1..]);
+            let db = self.db.clone();
             if http.tls_redirect {
                 log::info!(
                     "Starting TLS redirect HTTP endpoint at http://{}/{}",
                     listen,
-                    path
+                    route
                 );
                 let tls_port = self.https.as_ref().map(|x| x.listen.port()).unwrap_or(443);
-                let endpoint = warp::path(path)
-                    .and(warp::get())
-                    .map(move || tls_port)
-                    .and(warp::header::<String>("host"))
-                    .and(warp::path::full())
-                    .and_then(Self::tls_redirect_endpoint);
+                let endpoint = Router::new().route(
+                    &route,
+                    axum::routing::get(move |request: axum::extract::Request| {
+                        Self::tls_redirect_endpoint(tls_port, request)
+                    }),
+                );
                 tokio::spawn(async move {
-                    warp::serve(endpoint).run(listen).await;
+                    let listener = match TcpListener::bind(listen).await {
+                        Ok(listener) => listener,
+                        Err(e) => {
+                            log::error!("Failed to bind HTTP listener {}: {}", listen, e);
+                            return;
+                        }
+                    };
+                    if let Err(e) = axum::serve(listener, endpoint).await {
+                        log::error!("HTTP endpoint at {} failed: {}", listen, e);
+                    }
                 });
             } else {
-                log::info!("Starting HTTP endpoint at http://{}/{}", listen, path);
-                let endpoint = warp::path(path)
-                    .and(warp::get())
-                    .and(Self::with_db(self.db.clone()))
-                    .and_then(Self::metrics_endpoint);
+                log::info!("Starting HTTP endpoint at http://{}/{}", listen, route);
+                let endpoint = Router::new().route(
+                    &route,
+                    axum::routing::get(move || Self::metrics_endpoint(db.clone())),
+                );
                 tokio::spawn(async move {
-                    warp::serve(endpoint).run(listen).await;
+                    let listener = match TcpListener::bind(listen).await {
+                        Ok(listener) => listener,
+                        Err(e) => {
+                            log::error!("Failed to bind HTTP listener {}: {}", listen, e);
+                            return;
+                        }
+                    };
+                    if let Err(e) = axum::serve(listener, endpoint).await {
+                        log::error!("HTTP endpoint at {} failed: {}", listen, e);
+                    }
                 });
             };
         }
@@ -236,69 +263,205 @@ impl Sender {
         if let Some(https) = &self.https {
             log::info!("Starting HTTPS endpoint at {}", https.listen);
             let listen = https.listen;
-            let path = String::from(&self.path[1..]);
-            let endpoint = warp::path(path)
-                .and(warp::get())
-                .and(Self::with_db(self.db.clone()))
-                .and_then(Self::metrics_endpoint);
+            let route = format!("/{}", &self.path[1..]);
+            let db = self.db.clone();
             let cert_path = https.cert_path.clone();
             let key_path = https.key_path.clone();
-            let client_auth_requred_path = https.client_auth_required_path.clone();
+            let client_auth_required_path = https.client_auth_required_path.clone();
+            let endpoint = Router::new().route(
+                &route,
+                axum::routing::get(move || Self::metrics_endpoint(db.clone())),
+            );
             tokio::spawn(async move {
-                match client_auth_requred_path {
-                    Some(client_auth) => {
-                        warp::serve(endpoint)
-                            .tls()
-                            .cert_path(cert_path)
-                            .key_path(key_path)
-                            .client_auth_required_path(client_auth)
-                            .run(listen)
-                            .await
+                let config = match build_tls_config(
+                    &cert_path,
+                    &key_path,
+                    client_auth_required_path.as_deref(),
+                ) {
+                    Ok(config) => config,
+                    Err(e) => {
+                        log::error!("Failed to build TLS config: {}", e);
+                        return;
                     }
-                    None => {
-                        warp::serve(endpoint)
-                            .tls()
-                            .cert_path(cert_path)
-                            .key_path(key_path)
-                            .run(listen)
-                            .await
-                    }
+                };
+                let server = axum_server::bind_rustls(
+                    SocketAddr::V4(listen),
+                    RustlsConfig::from_config(Arc::new(config)),
+                );
+                if let Err(e) = server.serve(endpoint.into_make_service()).await {
+                    log::error!("HTTPS endpoint at {} failed: {}", listen, e);
                 }
             });
         }
     }
 
-    fn with_db(db: MetricsDb) -> impl Filter<Extract = (MetricsDb,), Error = Infallible> + Clone {
-        warp::any().map(move || db.clone())
-    }
-    async fn tls_redirect_endpoint(
-        tls_port: u16,
-        host: String,
-        path: warp::path::FullPath,
-    ) -> Result<impl warp::Reply, Infallible> {
-        // @todo: Get TLS port
+    async fn tls_redirect_endpoint(tls_port: u16, request: axum::extract::Request) -> Response {
+        let host = match request
+            .headers()
+            .get(axum::http::header::HOST)
+            .and_then(|v| v.to_str().ok())
+        {
+            Some(host) => host.to_string(),
+            None => return StatusCode::BAD_REQUEST.into_response(),
+        };
         let tls_host = match host.find(':') {
             Some(idx) => &host[..idx],
             None => &host,
         };
-        let redirect_url = format!("https://{}:{}{}", tls_host, tls_port, path.as_str());
-        Ok(warp::redirect::found(
-            redirect_url.parse::<warp::http::Uri>().unwrap(),
-        ))
+        let redirect_url = format!("https://{}:{}{}", tls_host, tls_port, request.uri().path());
+        (
+            StatusCode::FOUND,
+            [(axum::http::header::LOCATION, redirect_url)],
+        )
+            .into_response()
     }
 
-    async fn metrics_endpoint(db: MetricsDb) -> Result<impl warp::Reply, Infallible> {
+    async fn metrics_endpoint(db: MetricsDb) -> Response {
         match db.to_openmetrics_string().await {
-            Ok(data) => {
-                Ok(warp::reply::with_header(data, "Content-Type", CONTENT_TYPE).into_response())
-            }
+            Ok(data) => ([(axum::http::header::CONTENT_TYPE, CONTENT_TYPE)], data).into_response(),
             Err(e) => {
                 log::error!("Error formatting data: {}", e);
-                Ok(
-                    warp::reply::with_status("", warp::http::StatusCode::INTERNAL_SERVER_ERROR)
-                        .into_response(),
-                )
+                (StatusCode::INTERNAL_SERVER_ERROR, "").into_response()
             }
         }
+    }
+}
+
+// Build rustls server configuration from cert/key paths with optional mTLS
+fn build_tls_config(
+    cert_path: &str,
+    key_path: &str,
+    client_auth: Option<&str>,
+) -> AgentResult<ServerConfig> {
+    let cert = load_certs(cert_path)?;
+    let key = load_private_key(key_path)?;
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let mut config = match client_auth {
+        Some(path) => {
+            let store = Arc::new(load_root_store(path)?);
+            let verifier = WebPkiClientVerifier::builder_with_provider(store, provider.clone())
+                .build()
+                .map_err(|e| AgentError::ConfigurationError(format!("TLS: {}", e)))?;
+            ServerConfig::builder_with_provider(provider)
+                .with_safe_default_protocol_versions()
+                .map_err(|e| AgentError::ConfigurationError(format!("TLS: {}", e)))?
+                .with_client_cert_verifier(verifier)
+                .with_single_cert(cert, key)
+        }
+        None => ServerConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .map_err(|e| AgentError::ConfigurationError(format!("TLS: {}", e)))?
+            .with_no_client_auth()
+            .with_single_cert(cert, key),
+    }
+    .map_err(|e| AgentError::ConfigurationError(format!("TLS: {}", e)))?;
+    config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
+    Ok(config)
+}
+
+// Load PEM-encoded certificates from file
+fn load_certs(path: &str) -> AgentResult<Vec<CertificateDer<'static>>> {
+    let file =
+        File::open(path).map_err(|e| AgentError::ConfigurationError(format!("{}: {}", path, e)))?;
+    rustls_pemfile::certs(&mut BufReader::new(file))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| AgentError::ConfigurationError(format!("{}: {}", path, e)))
+}
+
+// Load first PEM-encoded private key (PKCS8, RSA or EC) from file
+fn load_private_key(path: &str) -> AgentResult<PrivateKeyDer<'static>> {
+    let file =
+        File::open(path).map_err(|e| AgentError::ConfigurationError(format!("{}: {}", path, e)))?;
+    rustls_pemfile::private_key(&mut BufReader::new(file))
+        .map_err(|e| AgentError::ConfigurationError(format!("{}: {}", path, e)))?
+        .ok_or_else(|| AgentError::ConfigurationError(format!("{}: no private key found", path)))
+}
+
+// Load PEM-encoded CA certificates into a root store (mTLS client auth)
+fn load_root_store(path: &str) -> AgentResult<RootCertStore> {
+    let file =
+        File::open(path).map_err(|e| AgentError::ConfigurationError(format!("{}: {}", path, e)))?;
+    let mut store = RootCertStore::empty();
+    for cert in rustls_pemfile::certs(&mut BufReader::new(file)) {
+        let cert = cert.map_err(|e| AgentError::ConfigurationError(format!("{}: {}", path, e)))?;
+        store.add(cert).map_err(|_| {
+            AgentError::ConfigurationError(format!("{}: invalid CA certificate", path))
+        })?;
+    }
+    Ok(store)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn test_metrics_endpoint() {
+        let response = Sender::metrics_endpoint(MetricsDb::default()).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            response
+                .headers()
+                .get(axum::http::header::CONTENT_TYPE)
+                .unwrap(),
+            CONTENT_TYPE
+        );
+    }
+
+    #[tokio::test]
+    async fn test_tls_redirect_endpoint() {
+        let request = axum::http::Request::builder()
+            .uri("/metrics")
+            .header(axum::http::header::HOST, "example.com:8080")
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let response = Sender::tls_redirect_endpoint(8443, request).await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        assert_eq!(
+            response
+                .headers()
+                .get(axum::http::header::LOCATION)
+                .unwrap(),
+            "https://example.com:8443/metrics"
+        );
+    }
+
+    #[tokio::test]
+    async fn test_tls_redirect_endpoint_missing_host() {
+        let request = axum::http::Request::builder()
+            .uri("/metrics")
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let response = Sender::tls_redirect_endpoint(8443, request).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    }
+
+    #[test]
+    fn test_build_tls_config() {
+        let config =
+            build_tls_config("tests/tls/server.pem", "tests/tls/server.key", None).unwrap();
+        assert_eq!(
+            config.alpn_protocols,
+            vec![b"h2".to_vec(), b"http/1.1".to_vec()]
+        );
+    }
+
+    #[test]
+    fn test_build_tls_config_with_client_auth() {
+        let config = build_tls_config(
+            "tests/tls/server.pem",
+            "tests/tls/server.key",
+            Some("tests/tls/ca.pem"),
+        )
+        .unwrap();
+        assert_eq!(
+            config.alpn_protocols,
+            vec![b"h2".to_vec(), b"http/1.1".to_vec()]
+        );
+    }
+
+    #[test]
+    fn test_build_tls_config_bad_key() {
+        assert!(build_tls_config("tests/tls/ca.pem", "tests/tls/ca.pem", None).is_err());
     }
 }
