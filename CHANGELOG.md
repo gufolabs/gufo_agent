@@ -21,3 +21,4 @@ To see unreleased changes, please see the
 * Fix `ConnectionAddr::TcpTls` pattern for `redis` 0.23.5
 * Update workspace to 2024 edition
 * Replace `lazy_static` with `std::sync::OnceLock` in `tos` and `procstat`
+* Bump `thiserror` from 1 to 2
