@@ -8,5 +8,5 @@ common = {path = "../../common"}
 regex = "1.8"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-nom = "7.1"
+nom = "8.0"
 sysconf = "0.3"

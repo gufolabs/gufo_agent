@@ -1,4 +1,8 @@
-Copyright &copy; 2021-2023, Gufo Labs.
+---
+hide:
+    - navigation
+---
+Copyright &copy; 2021-2026, Gufo Labs.
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification,

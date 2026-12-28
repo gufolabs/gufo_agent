@@ -1,20 +1,20 @@
 // ---------------------------------------------------------------------
 // OpenMetrics parser
 // ---------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
 use common::{AgentError, AgentResult, Label, Labels, Measure, Value};
 use nom::{
-    IResult,
+    IResult, Parser,
     branch::alt,
     bytes::complete::{escaped, is_not, tag},
     character::complete::{alpha1, alphanumeric1, char, line_ending, space0, space1, u64},
     combinator::{eof, opt, recognize},
     multi::{many0, many0_count, separated_list0},
     number::complete::recognize_float_parts,
-    sequence::{pair, tuple},
+    sequence::pair,
 };
 
 #[derive(Debug, PartialEq)]
@@ -123,19 +123,19 @@ pub enum Token {
 
 // Parse input to a vec of tokens
 fn parse_tokens(input: &str) -> IResult<&str, Vec<Token>> {
-    many0(line)(input)
+    many0(line).parse(input)
 }
 
 // Parse single line and return Token
 fn line(input: &str) -> IResult<&str, Token> {
     //alt((empty_line, hashed_line, metric_line))(input)
-    alt((empty_line, hashed_line, metric_line))(input)
+    alt((empty_line, hashed_line, metric_line)).parse(input)
 }
 
 // Empty line
 // Returns Token::EmptyLine
 fn empty_line(input: &str) -> IResult<&str, Token> {
-    let (rest, _) = pair(space0, line_ending)(input)?;
+    let (rest, _) = pair(space0, line_ending).parse(input)?;
     Ok((rest, Token::EmptyLine))
 }
 
@@ -145,7 +145,7 @@ fn hashed_line(input: &str) -> IResult<&str, Token> {
     // Eat `#`
     let (input, _) = tag("#")(input)?;
     // HELP, TYPE, UNIT
-    match alt((hash_help, hash_type, hash_unit, hash_eof))(input) {
+    match alt((hash_help, hash_type, hash_unit, hash_eof)).parse(input) {
         Ok(x) => Ok(x),
         Err(_) => hash_comment(input),
     }
@@ -153,14 +153,14 @@ fn hashed_line(input: &str) -> IResult<&str, Token> {
 
 // Parse comment until end of line
 fn hash_comment(input: &str) -> IResult<&str, Token> {
-    let (input, _) = pair(opt(is_not("\r\n")), alt((line_ending, eof)))(input)?;
+    let (input, _) = pair(opt(is_not("\r\n")), alt((line_ending, eof))).parse(input)?;
     Ok((input, Token::Comment))
 }
 
 // Parse ...EOF -> Token::Eof
 fn hash_eof(input: &str) -> IResult<&str, Token> {
     let (input, _) = space1(input)?;
-    let (input, _) = tuple((tag("EOF"), space0, alt((line_ending, eof))))(input)?;
+    let (input, _) = (tag("EOF"), space0, alt((line_ending, eof))).parse(input)?;
     Ok((input, Token::Eof))
 }
 
@@ -172,7 +172,7 @@ fn hash_help(input: &str) -> IResult<&str, Token> {
     let (input, name) = metric_name(input)?;
     let (input, _) = space1(input)?;
     let (input, help) = is_not("\r\n")(input)?;
-    let (input, _) = alt((line_ending, eof))(input)?;
+    let (input, _) = alt((line_ending, eof)).parse(input)?;
     Ok((input, Token::DescHelp(Desc::new(name, help))))
 }
 // TYPE <metric name> <type>
@@ -182,8 +182,8 @@ fn hash_type(input: &str) -> IResult<&str, Token> {
     let (input, _) = space1(input)?;
     let (input, name) = metric_name(input)?;
     let (input, _) = space1(input)?;
-    let (input, t) = alt((tag("counter"), tag("gauge")))(input)?;
-    let (input, _) = alt((line_ending, eof))(input)?;
+    let (input, t) = alt((tag("counter"), tag("gauge"))).parse(input)?;
+    let (input, _) = alt((line_ending, eof)).parse(input)?;
     Ok((input, Token::DescType(Desc::new(name, t))))
 }
 fn hash_unit(input: &str) -> IResult<&str, Token> {
@@ -193,7 +193,7 @@ fn hash_unit(input: &str) -> IResult<&str, Token> {
     let (input, name) = metric_name(input)?;
     let (input, _) = space1(input)?;
     let (input, unit) = is_not("\r\n")(input)?;
-    let (input, _) = alt((line_ending, eof))(input)?;
+    let (input, _) = alt((line_ending, eof)).parse(input)?;
     Ok((input, Token::DescUnit(Desc::new(name, unit))))
 }
 //
@@ -220,10 +220,10 @@ fn metric_line(input: &str) -> IResult<&str, Token> {
     // <value>
     let (input, value) = recognize_value(input)?;
     // optional timestamp
-    let (input, ts) = opt(tuple((space1, u64)))(input)?;
+    let (input, ts) = opt((space1, u64)).parse(input)?;
     let timestamp = ts.map(|(_, v)| v);
     // LF
-    let (input, _) = alt((line_ending, eof))(input)?;
+    let (input, _) = alt((line_ending, eof)).parse(input)?;
     // Result
     Ok((
         input,
@@ -246,7 +246,8 @@ fn metric_name(input: &str) -> IResult<&str, &str> {
         alt((alpha1, tag("_"), tag(":"))),
         // metricname-char = metricname-initial-char / DIGIT
         many0_count(alt((alphanumeric1, tag("_"), tag(":")))),
-    ))(input)
+    ))
+    .parse(input)
 }
 
 // label-name = label-name-initial-char *label-name-char
@@ -259,7 +260,8 @@ fn label_name(input: &str) -> IResult<&str, &str> {
         alt((alpha1, tag("_"))),
         // label-name-char = label-name-initial-char / DIGIT
         many0_count(alt((alphanumeric1, tag("_")))),
-    ))(input)
+    ))
+    .parse(input)
 }
 
 // labels = "{" [label *(COMMA label)] "}"
@@ -268,7 +270,7 @@ fn labels(input: &str) -> IResult<&str, Labels> {
         return Ok((input, Labels::default()));
     }
     let (input, _) = tag("{")(input)?;
-    let (input, r) = separated_list0(tag(","), label)(input)?;
+    let (input, r) = separated_list0(tag(","), label).parse(input)?;
     let (input, _) = tag("}")(input)?;
     Ok((input, Labels::new(r)))
 }
@@ -280,7 +282,7 @@ fn label(input: &str) -> IResult<&str, Label> {
     // ="
     let (input, _) = tag("=\"")(input)?;
     // Escaped string
-    let (input, value) = escaped(is_not("\""), '\\', char('"'))(input)?;
+    let (input, value) = escaped(is_not("\""), '\\', char('"')).parse(input)?;
     // "
     let (input, _) = tag("\"")(input)?;
     Ok((input, Label::new(name, value)))

@@ -1,18 +1,18 @@
 // --------------------------------------------------------------------
 // Gufo Agent: redis INFO parser
 // --------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // --------------------------------------------------------------------
 
 use common::{AgentError, AgentResult};
 use nom::{
-    IResult,
+    IResult, Parser,
     branch::alt,
     bytes::complete::tag,
     character::complete::{alpha1, alphanumeric1, digit1, line_ending, not_line_ending},
     combinator::{opt, recognize},
     multi::{many0, many0_count},
-    sequence::{pair, separated_pair, tuple},
+    sequence::{pair, separated_pair},
 };
 
 #[derive(Debug)]
@@ -29,12 +29,14 @@ pub(crate) enum InfoValue<'a> {
 }
 
 pub(crate) fn parse(input: &str) -> AgentResult<Vec<InfoItem<'_>>> {
-    let (_, r) = many0(parse_line)(input).map_err(|e| AgentError::ParseError(e.to_string()))?;
+    let (_, r) = many0(parse_line)
+        .parse(input)
+        .map_err(|e| AgentError::ParseError(e.to_string()))?;
     Ok(r)
 }
 
 fn parse_line(input: &str) -> IResult<&str, InfoItem<'_>> {
-    let (input, r) = alt((parse_key_value, skip_line))(input)?;
+    let (input, r) = alt((parse_key_value, skip_line)).parse(input)?;
     Ok((input, r))
 }
 
@@ -44,23 +46,24 @@ fn parse_key_value(input: &str) -> IResult<&str, InfoItem<'_>> {
         recognize(pair(alpha1, many0_count(alt((alphanumeric1, tag("_")))))),
         tag(":"),
         parse_value,
-    )(input)?;
+    )
+    .parse(input)?;
     Ok((input, InfoItem::Value(k, v)))
 }
 
 fn parse_value(input: &str) -> IResult<&str, InfoValue<'_>> {
-    let (input, value) = alt((parse_int, parse_float, parse_str))(input)?;
+    let (input, value) = alt((parse_int, parse_float, parse_str)).parse(input)?;
     Ok((input, value))
 }
 
 fn parse_int(input: &str) -> IResult<&str, InfoValue<'_>> {
-    let (input, value) = recognize(tuple((opt(tag("-")), digit1)))(input)?;
+    let (input, value) = recognize((opt(tag("-")), digit1)).parse(input)?;
     let (input, _) = end(input)?;
     Ok((input, InfoValue::Int(value.parse().unwrap_or(0))))
 }
 
 fn parse_float(input: &str) -> IResult<&str, InfoValue<'_>> {
-    let (input, value) = recognize(tuple((opt(tag("-")), digit1, tag("."), digit1)))(input)?;
+    let (input, value) = recognize((opt(tag("-")), digit1, tag("."), digit1)).parse(input)?;
     let (input, _) = end(input)?;
     Ok((input, InfoValue::Float(value.parse().unwrap_or(0.0))))
 }
