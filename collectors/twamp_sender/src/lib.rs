@@ -9,7 +9,7 @@ mod pkt;
 use crate::pkt::{GetPacket, PacketModel};
 use async_trait::async_trait;
 use bytes::{Bytes, BytesMut};
-use common::{counter, gauge, gauge_f, AgentError, Collectable, Measure, Timing};
+use common::{AgentError, Collectable, Measure, Timing, counter, gauge, gauge_f};
 use connection::Connection;
 use frame::{FrameReader, FrameWriter};
 use serde::Deserialize;
@@ -22,9 +22,9 @@ use tokio::{
 };
 use tos::dscp_to_tos;
 use twamp::{
-    AcceptSession, IpVn, NtpTimeStamp, RequestTwSession, ServerGreeting, ServerStart,
-    SetupResponse, StartAck, StartSessions, StopSessions, TestRequest, TestResponse, ACCEPT_OK,
-    MODE_REFUSED, MODE_UNAUTHENTICATED, PAD_UNAUTHENTICATED,
+    ACCEPT_OK, AcceptSession, IpVn, MODE_REFUSED, MODE_UNAUTHENTICATED, NtpTimeStamp,
+    PAD_UNAUTHENTICATED, RequestTwSession, ServerGreeting, ServerStart, SetupResponse, StartAck,
+    StartSessions, StopSessions, TestRequest, TestResponse,
 };
 
 // Collector config
@@ -623,17 +623,17 @@ impl TestSession {
             "Packets sent: {pkt_sent}, Packets received: {pkt_recv}, Loss: {loss}, Duration: {duration}",
             pkt_sent = s_stats.pkt_sent,
             pkt_recv = r_stats.pkt_received,
-            loss=s_stats.pkt_sent - r_stats.pkt_received,
-            duration=Self::humanize_ns(s_stats.time_ns),
+            loss = s_stats.pkt_sent - r_stats.pkt_received,
+            duration = Self::humanize_ns(s_stats.time_ns),
         );
         log::debug!(
             "Out octets: {out_octets} ({out_bitrate}bit/s, {out_pps}pps), In octets: {in_octets} ({in_bitrate}bit/s, {in_pps}pps)",
             out_octets = s_stats.out_octets,
             in_octets = r_stats.in_octets,
             out_bitrate = Self::humanize(out_bitrate),
-            out_pps=Self::humanize(out_pps),
+            out_pps = Self::humanize(out_pps),
             in_bitrate = Self::humanize(in_bitrate),
-            in_pps=Self::humanize(in_pps),
+            in_pps = Self::humanize(in_pps),
         );
         log::debug!("Direction  | Min       | Max       | Avg       | Jitter    | Hops    | Loss");
         log::debug!(

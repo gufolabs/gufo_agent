@@ -5,7 +5,7 @@
 // --------------------------------------------------------------------
 
 use async_trait::async_trait;
-use common::{counter, AgentError, Collectable, ConfigDiscoveryOpts, ConfigItem, Measure};
+use common::{AgentError, Collectable, ConfigDiscoveryOpts, ConfigItem, Measure, counter};
 use serde::{Deserialize, Serialize};
 use systemstat::{Platform, System};
 

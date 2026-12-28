@@ -76,7 +76,7 @@ impl ConfigResolver {
             ConfigLocation::Unknown => {
                 return Err(AgentError::BootstrapError(
                     "Config location is not set".into(),
-                ))
+                ));
             }
             ConfigLocation::File(path) => fs::read(path)?,
             ConfigLocation::Url(_) => return Err(AgentError::NotImplementedError),

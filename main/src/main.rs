@@ -3,7 +3,7 @@
 // --------------------------------------------------------------------
 // Copyright (C) 2021-2023, Gufo Labs
 // --------------------------------------------------------------------
-use agent::{config_from_discovery, Agent, AgentMode, Collectors};
+use agent::{Agent, AgentMode, Collectors, config_from_discovery};
 use clap::Parser;
 use common::ConfigDiscoveryOpts;
 use std::env;

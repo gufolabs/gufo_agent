@@ -4,13 +4,13 @@
 // Copyright (C) 2021-2023, Gufo Labs
 // --------------------------------------------------------------------
 
-use super::{ServiceDiscovery, LABEL_ADDRESS};
+use super::{LABEL_ADDRESS, ServiceDiscovery};
 use async_trait::async_trait;
 use common::{AgentError, AgentResult, Label};
 use relabel::ActiveLabels;
 use serde::{Deserialize, Serialize};
 use std::str::FromStr;
-use trust_dns_proto::rr::{record_type::RecordType, RData};
+use trust_dns_proto::rr::{RData, record_type::RecordType};
 use trust_dns_resolver::TokioAsyncResolver;
 
 const DEFAULT_QUERY_TYPE: &str = "A";

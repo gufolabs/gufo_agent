@@ -31,7 +31,7 @@ impl TryFrom<&RelabelRuleConfig> for ReplaceRule {
             None => {
                 return Err(AgentError::ConfigurationError(
                     "'target_label' must be set".to_string(),
-                ))
+                ));
             }
         };
         Ok(ReplaceRule {

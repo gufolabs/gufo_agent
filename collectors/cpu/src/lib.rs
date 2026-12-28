@@ -5,10 +5,10 @@
 // --------------------------------------------------------------------
 
 use async_trait::async_trait;
-use common::{gauge_f, AgentError, Collectable, ConfigDiscoveryOpts, ConfigItem, Measure};
+use common::{AgentError, Collectable, ConfigDiscoveryOpts, ConfigItem, Measure, gauge_f};
 use serde::{Deserialize, Serialize};
 use systemstat::{Platform, System};
-use tokio::time::{sleep, Duration};
+use tokio::time::{Duration, sleep};
 
 // Collector config
 #[derive(Deserialize, Serialize)]

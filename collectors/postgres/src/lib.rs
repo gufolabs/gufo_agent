@@ -5,12 +5,12 @@
 // --------------------------------------------------------------------
 
 use async_trait::async_trait;
-use common::{counter, counter_f, gauge, AgentError, AgentResult, Collectable, Measure};
+use common::{AgentError, AgentResult, Collectable, Measure, counter, counter_f, gauge};
 use futures::TryStreamExt;
 use serde::{Deserialize, Serialize};
 use sqlx::{
-    postgres::{PgConnectOptions, PgConnection},
     Connection, Row,
+    postgres::{PgConnectOptions, PgConnection},
 };
 
 // Collector config
@@ -57,8 +57,16 @@ counter!(
     "Number of disk blocks read in this database.",
     db
 );
-counter!(pg_blks_hit, "Number of times disk blocks were found already in the buffer cache, so that a read was not necessary", db);
-counter!(pg_tup_returned, "Number of live rows fetched by sequential scans and index entries returned by index scans in this database.", db);
+counter!(
+    pg_blks_hit,
+    "Number of times disk blocks were found already in the buffer cache, so that a read was not necessary",
+    db
+);
+counter!(
+    pg_tup_returned,
+    "Number of live rows fetched by sequential scans and index entries returned by index scans in this database.",
+    db
+);
 counter!(
     pg_tup_fetched,
     "Number of live rows fetched by index scans in this database.",
@@ -139,7 +147,11 @@ counter!(
     "Total number of sessions established to this database.",
     db
 );
-counter!(pg_sessions_abandoned, "Number of database sessions to this database that were terminated because connection to the client was lost.", db);
+counter!(
+    pg_sessions_abandoned,
+    "Number of database sessions to this database that were terminated because connection to the client was lost.",
+    db
+);
 counter!(
     pg_sessions_fatal,
     "Number of database sessions to this database that were terminated by fatal errors.",

@@ -1,15 +1,15 @@
 // --------------------------------------------------------------------
 // Gufo Agent: redis collector implementation
 // --------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // --------------------------------------------------------------------
 
 use async_trait::async_trait;
-use common::{gauge, gauge_f, gauge_i, AgentError, AgentResult, Collectable, Measure};
+use common::{AgentError, AgentResult, Collectable, Measure, gauge, gauge_f, gauge_i};
 use redis_client::{Client, ConnectionAddr, ConnectionInfo, RedisConnectionInfo};
 use serde::{Deserialize, Serialize};
 mod parser;
-use parser::{parse, InfoItem, InfoValue};
+use parser::{InfoItem, InfoValue, parse};
 
 const REDIS_DEFAULT_HOST: &str = "127.0.0.1";
 const REDIS_DEFAULT_PORT: u16 = 6379;
@@ -214,11 +214,12 @@ impl Collectable for Collector {
                 host: h,
                 port: p,
                 insecure: _,
+                tls_params: _,
             } => (h.clone(), p.to_string()),
             ConnectionAddr::Unix(_) => {
                 return Err(AgentError::InternalError(
                     "unix sockets are not supported".to_string(),
-                ))
+                ));
             }
         };
         // Collect data

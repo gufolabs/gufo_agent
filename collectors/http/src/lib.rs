@@ -5,7 +5,7 @@
 // --------------------------------------------------------------------
 
 use async_trait::async_trait;
-use common::{gauge, AgentError, Collectable, Measure};
+use common::{AgentError, Collectable, Measure, gauge};
 use serde::Deserialize;
 use std::time::Instant;
 

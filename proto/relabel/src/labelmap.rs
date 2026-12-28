@@ -34,7 +34,7 @@ impl TryFrom<&RelabelRuleConfig> for LabelMapRule {
             None => {
                 return Err(AgentError::ConfigurationError(
                     "'regex' must be set".to_string(),
-                ))
+                ));
             }
         };
         let replacement = match &value.replacement {
@@ -42,7 +42,7 @@ impl TryFrom<&RelabelRuleConfig> for LabelMapRule {
             None => {
                 return Err(AgentError::ConfigurationError(
                     "'replacement' must be set".to_string(),
-                ))
+                ));
             }
         };
         Ok(LabelMapRule { regex, replacement })

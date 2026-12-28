@@ -7,20 +7,20 @@
 use crate::{ProcStat, PsFinder, QueryConf};
 use common::{AgentError, AgentResult};
 use nom::{
+    IResult,
     branch::alt,
     bytes::complete::{is_not, tag},
     character::complete::{digit1, line_ending, space1},
     combinator::{eof, map_res},
     multi::{many0, separated_list1},
     sequence::pair,
-    IResult,
 };
 use std::collections::HashSet;
 use std::fs::{read_dir, read_to_string};
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::sync::OnceLock;
-use sysconf::{pagesize, sysconf, SysconfVariable};
+use sysconf::{SysconfVariable, pagesize, sysconf};
 
 pub type Pid = u32;
 pub type Uid = u32;

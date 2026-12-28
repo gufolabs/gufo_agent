@@ -33,7 +33,7 @@ impl TryFrom<&RelabelRuleConfig> for LabelDropRule {
             None => {
                 return Err(AgentError::ConfigurationError(
                     "'regex' must be set".to_string(),
-                ))
+                ));
             }
         };
         Ok(LabelDropRule { regex })

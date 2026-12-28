@@ -1,15 +1,14 @@
 // --------------------------------------------------------------------
 // Gufo Agent: procstat collector implementation
 // --------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // --------------------------------------------------------------------
 
 use async_trait::async_trait;
 use common::{
-    counter, counter_f, gauge, gauge_f, AgentError, AgentResult, Collectable, ConfigDiscoveryOpts,
-    ConfigItem, Label, Labels, Measure,
+    AgentError, AgentResult, Collectable, ConfigDiscoveryOpts, ConfigItem, Label, Labels, Measure,
+    counter, counter_f, gauge, gauge_f,
 };
-use lazy_static::lazy_static;
 use ps::{Pid, Ps, PsFinder, QueryConf};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -17,6 +16,7 @@ use std::collections::HashMap;
 use std::collections::HashSet;
 use std::fs::read_to_string;
 use std::sync::Arc;
+use std::sync::OnceLock;
 use std::time::Instant;
 use tokio::sync::Mutex;
 use users::{Users, UsersCache};
@@ -63,8 +63,10 @@ pub struct Collector {
 }
 
 // Users cache
-lazy_static! {
-    static ref USERS_CACHE: Arc<Mutex<UsersCache>> = Arc::new(Mutex::new(UsersCache::new()));
+static USERS_CACHE: OnceLock<Arc<Mutex<UsersCache>>> = OnceLock::new();
+
+fn users_cache() -> &'static Arc<Mutex<UsersCache>> {
+    USERS_CACHE.get_or_init(|| Arc::new(Mutex::new(UsersCache::new())))
 }
 
 // Generated metrics
@@ -235,7 +237,7 @@ impl Collectable for Collector {
         let stats = Ps::get_stats(&all_pids, &query_conf);
         // Grab users lock
         // @todo: Grab only when user label exposed
-        let users_cache = USERS_CACHE.lock().await;
+        let users_cache = users_cache().lock().await;
         for stat in stats.into_iter() {
             // Build labels
             let mut labels = Labels::default();

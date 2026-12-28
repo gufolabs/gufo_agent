@@ -17,3 +17,7 @@ To see unreleased changes, please see the
 ### Changed:
 
 * Bump `rand` from 0.8 to 0.10
+* Bump `sqlx` from 0.7 to 0.8 and `bigdecimal` from 0.3 to 0.4
+* Fix `ConnectionAddr::TcpTls` pattern for `redis` 0.23.5
+* Update workspace to 2024 edition
+* Replace `lazy_static` with `std::sync::OnceLock` in `tos` and `procstat`

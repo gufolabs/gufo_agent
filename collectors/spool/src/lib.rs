@@ -5,8 +5,8 @@
 // --------------------------------------------------------------------
 
 use async_trait::async_trait;
-use common::{counter, AgentError, Collectable, Measure};
-use openmetrics::{parse, ParseConfig};
+use common::{AgentError, Collectable, Measure, counter};
+use openmetrics::{ParseConfig, parse};
 use serde::{Deserialize, Serialize};
 use std::fs::{metadata, read_dir, read_to_string, remove_file};
 use std::path::Path;

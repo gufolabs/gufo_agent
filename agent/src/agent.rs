@@ -10,7 +10,7 @@ use gethostname::gethostname;
 use std::collections::{HashMap, HashSet};
 use tokio::{
     runtime::Runtime,
-    signal::unix::{signal, SignalKind},
+    signal::unix::{SignalKind, signal},
     sync::mpsc,
     task::JoinHandle,
 };

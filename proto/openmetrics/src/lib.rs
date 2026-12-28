@@ -7,6 +7,7 @@
 
 use common::{AgentError, AgentResult, Label, Labels, Measure, Value};
 use nom::{
+    IResult,
     branch::alt,
     bytes::complete::{escaped, is_not, tag},
     character::complete::{alpha1, alphanumeric1, char, line_ending, space0, space1, u64},
@@ -14,7 +15,6 @@ use nom::{
     multi::{many0, many0_count, separated_list0},
     number::complete::recognize_float_parts,
     sequence::{pair, tuple},
-    IResult,
 };
 
 #[derive(Debug, PartialEq)]
@@ -391,9 +391,8 @@ pub fn parse(value: &str, cfg: &ParseConfig) -> AgentResult<Vec<Measure>> {
 #[cfg(test)]
 mod tests {
     use super::{
-        empty_line, hash_comment, hash_eof, hash_help, hash_type, hash_unit, hashed_line,
-        metric_name, parse, parse_tokens, Desc, InternalValue, Labels, Measure, Metric,
-        ParseConfig, Token,
+        Desc, InternalValue, Labels, Measure, Metric, ParseConfig, Token, empty_line, hash_comment,
+        hash_eof, hash_help, hash_type, hash_unit, hashed_line, metric_name, parse, parse_tokens,
     };
 
     #[test]
