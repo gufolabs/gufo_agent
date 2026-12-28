@@ -29,3 +29,4 @@ To see unreleased changes, please see the
 * Pin `tokio` to 1.55.1 for deterministic dependency resolution
 * Bump `trust-dns-proto` and `trust-dns-resolver` from 0.22 to 0.23
 * Bump `redis` from 0.23 to 0.25
+* Replace `warp` with `axum` and `axum-server` for the OpenMetrics sender endpoints (HTTP and HTTPS with mTLS)

@@ -6,6 +6,8 @@ name = "agent"
 version = "0.1.0"
 
 [dependencies]
+axum = "0.8"
+axum-server = {version = "0.8", features = ["tls-rustls"]}
 block_io = {path = "../collectors/block_io"}
 bytes = "1.4"
 common = {path = "../common"}
@@ -29,6 +31,8 @@ procstat = {path = "../collectors/procstat"}
 rand = "0.10"
 redis = {path = "../collectors/redis"}
 relabel = {path = "../proto/relabel"}
+rustls = "0.23"
+rustls-pemfile = "2"
 scrape = {path = "../collectors/scrape"}
 serde = {version = "1.0", features = ["derive"]}
 serde_yaml = "0.9"
@@ -38,4 +42,3 @@ tokio = {version = "=1.55.1", features = ["full"]}
 twamp_reflector = {path = "../collectors/twamp_reflector"}
 twamp_sender = {path = "../collectors/twamp_sender"}
 uptime = {path = "../collectors/uptime"}
-warp = {version = "0.3", features = ["tls"]}
