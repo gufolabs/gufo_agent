@@ -28,3 +28,4 @@ To see unreleased changes, please see the
 * Bump `reqwest` from 0.11 to 0.13
 * Pin `tokio` to 1.55.1 for deterministic dependency resolution
 * Bump `trust-dns-proto` and `trust-dns-resolver` from 0.22 to 0.23
+* Bump `redis` from 0.23 to 0.25
