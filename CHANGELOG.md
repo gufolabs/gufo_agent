@@ -35,5 +35,6 @@ To see unreleased changes, please see the
 * Replace `warp` with `axum` and `axum-server` for the OpenMetrics sender endpoints (HTTP and HTTPS with mTLS)
 * Optimize the TWAMP per-packet loops (`test_sender`/`test_receiver`): `#[optimize(speed)]` on the futures and `cold_path()` hints on the error branches
 * Unify configuration validation on `bool::ok_or_else` in `sender`, `procstat`, `spool`, `exec`, and `scrape`
+* Minor cleanups: `BTreeMap::entry` in the metrics database and `str::strip_circumfix` for `/proc` process names
 * Move the `[profile.release]` settings from the `main` package to the workspace root and enable `trim-paths = "object"`: release builds strip debuginfo and no longer embed absolute build paths
 * Eliminate intermediate string allocations in the OpenMetrics serialization hot path (`write_openmetrics`) and add a format regression test

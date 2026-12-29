@@ -94,11 +94,7 @@ impl PsFinder for Ps {
                 let parts: Vec<&str> = data.split(' ').collect();
                 // process name
                 let pn = parts[STAT_COMM];
-                let process_name = if pn.starts_with('(') && pn.ends_with(')') {
-                    String::from(&pn[1..pn.len() - 1])
-                } else {
-                    String::from(pn)
-                };
+                let process_name = pn.strip_circumfix('(', ')').unwrap_or(pn).to_string();
                 if !process_name.is_empty() {
                     stats.process_name = Some(process_name)
                 }

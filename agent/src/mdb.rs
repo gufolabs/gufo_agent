@@ -121,29 +121,19 @@ impl MetricsDb {
                     collector: data.collector,
                     name: measure.name.clone(),
                 };
-                // @todo: Use .get()
-                // Wait for map_try_insert feature to stabilize
-                if !db.data.contains_key(&k) {
-                    // Insert metric family info
-                    db.data.insert(
-                        k.clone(),
-                        MetricFamilyData {
-                            help: measure.help.clone(),
-                            r#type: measure.value.into(),
-                            values: HashMap::new(),
-                        },
-                    );
-                }
-                if let Some(family) = db.data.get_mut(&k) {
-                    // Install value if not dropped
-                    family.values.insert(
-                        measure.labels,
-                        MetricValue {
-                            value: measure.value,
-                            ts: measure.timestamp.unwrap_or(data.ts),
-                        },
-                    );
-                }
+                // Check for Metric Family and install value if not dropped
+                let family = db.data.entry(k).or_insert_with(|| MetricFamilyData {
+                    help: measure.help.clone(),
+                    r#type: measure.value.into(),
+                    values: HashMap::new(),
+                });
+                family.values.insert(
+                    measure.labels,
+                    MetricValue {
+                        value: measure.value,
+                        ts: measure.timestamp.unwrap_or(data.ts),
+                    },
+                );
             }
         }
     }
