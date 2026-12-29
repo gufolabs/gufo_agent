@@ -1,7 +1,7 @@
 // --------------------------------------------------------------------
 // Gufo Agent: twamp_sender collector implementation
 // --------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // --------------------------------------------------------------------
 
 mod pkt;
@@ -13,6 +13,7 @@ use common::{AgentError, Collectable, Measure, Timing, counter, gauge, gauge_f};
 use connection::Connection;
 use frame::{FrameReader, FrameWriter};
 use serde::Deserialize;
+use std::hint::cold_path;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -388,7 +389,7 @@ impl TestSession {
             }
         }
     }
-    #[inline]
+    #[optimize(speed)]
     async fn test_sender(
         socket: Arc<UdpSocket>,
         model: &PacketModel,
@@ -410,9 +411,19 @@ impl TestSession {
                 err_estimate: 0,
                 pad_to: pkt.size - udp_overhead,
             };
-            req.write_bytes(&mut buf)?;
+            if let Err(e) = req.write_bytes(&mut buf) {
+                cold_path();
+                return Err(e);
+            }
             //
-            out_octets += (socket.send(&buf).await? + udp_overhead) as u64;
+            out_octets += match socket.send(&buf).await {
+                Ok(n) => n,
+                Err(e) => {
+                    cold_path();
+                    return Err(AgentError::IoError(e));
+                }
+            } as u64
+                + udp_overhead as u64;
             pkt_sent += 1;
             // Reset buffer pointer
             buf.clear();
@@ -446,7 +457,7 @@ impl TestSession {
             out_octets,
         })
     }
-    #[inline]
+    #[optimize(speed)]
     async fn test_receiver(
         id: String,
         socket: Arc<UdpSocket>,
@@ -484,7 +495,10 @@ impl TestSession {
             loop {
                 match timeout(r_timeout, socket.readable()).await {
                     Ok(r) => {
-                        r?;
+                        if let Err(e) = r {
+                            cold_path();
+                            return Err(AgentError::IoError(e));
+                        }
                     }
                     Err(_) => {
                         log::info!("[{}] Receiver timed out", &id);
@@ -498,6 +512,7 @@ impl TestSession {
                         continue;
                     }
                     Err(e) => {
+                        cold_path();
                         return Err(AgentError::NetworkError(e.to_string()));
                     }
                 };
@@ -507,7 +522,10 @@ impl TestSession {
             let resp = match TestResponse::parse(&mut buf) {
                 Ok(r) => r,
                 // Flood models may lead to broken frames
-                Err(_) => continue,
+                Err(_) => {
+                    cold_path();
+                    continue;
+                }
             };
             // Reset buffer pointer
             buf.clear();

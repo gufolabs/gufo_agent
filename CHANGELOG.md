@@ -33,3 +33,4 @@ To see unreleased changes, please see the
 * Bump `redis` from 0.25 to 1.8, adapting to the new builder-based connection API and the multiplexed async connection
 * Bump `tokio-modbus` from 0.8 to 0.17 in `modbus_rtu` and `modbus_tcp`, unwrapping the new two-level read results (transport error, Modbus exception)
 * Replace `warp` with `axum` and `axum-server` for the OpenMetrics sender endpoints (HTTP and HTTPS with mTLS)
+* Optimize the TWAMP per-packet loops (`test_sender`/`test_receiver`): `#[optimize(speed)]` on the futures and `cold_path()` hints on the error branches
