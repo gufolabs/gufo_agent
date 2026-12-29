@@ -39,3 +39,7 @@ members = [
   "collectors/twamp_sender",
   "collectors/uptime",
 ]
+
+[profile.release]
+strip = "debuginfo"
+trim-paths = "object"
