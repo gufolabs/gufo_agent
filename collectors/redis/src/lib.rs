@@ -658,7 +658,7 @@ impl Collectable for Collector {
                         }
                         _ => continue,
                     },
-                    InfoValue::Str(_) => continue,
+                    InfoValue::Str => continue,
                 });
             }
         }

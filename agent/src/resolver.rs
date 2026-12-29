@@ -12,7 +12,7 @@ use std::fs;
 enum ConfigLocation {
     Unknown,
     File(String),
-    Url(String),
+    Url,
 }
 
 pub struct ConfigResolver {
@@ -26,7 +26,7 @@ impl ConfigResolver {
     }
     pub fn set_url(&mut self, url: String) -> &mut Self {
         if url.starts_with("http://") || url.starts_with("https://") {
-            self.location = ConfigLocation::Url(url);
+            self.location = ConfigLocation::Url;
             return self;
         }
         if let Some(path) = url.strip_prefix("file:") {
@@ -79,7 +79,7 @@ impl ConfigResolver {
                 ));
             }
             ConfigLocation::File(path) => fs::read(path)?,
-            ConfigLocation::Url(_) => return Err(AgentError::NotImplementedError),
+            ConfigLocation::Url => return Err(AgentError::NotImplementedError),
         };
         // Parse
         let cfg =
