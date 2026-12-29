@@ -43,3 +43,6 @@ members = [
 [profile.release]
 strip = "debuginfo"
 trim-paths = "object"
+
+[workspace.lints.cargo]
+unused_dependencies = "warn"

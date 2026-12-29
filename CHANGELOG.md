@@ -37,3 +37,5 @@ To see unreleased changes, please see the
 * Unify configuration validation on `bool::ok_or_else` in `sender`, `procstat`, `spool`, `exec`, and `scrape`
 * Move the `[profile.release]` settings from the `main` package to the workspace root and enable `trim-paths = "object"`: release builds strip debuginfo and no longer embed absolute build paths
 * Eliminate intermediate string allocations in the OpenMetrics serialization hot path (`write_openmetrics`) and add a format regression test
+* Remove unused dependencies (`log`, `page_size`, `chrono`, `common`) from 12 crates and dead-code warnings in `common`, `redis`, and `agent`
+* Enable the `cargo::unused_dependencies` lint across the workspace and make the CI test suite fail on any compiler warning

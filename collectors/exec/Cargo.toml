@@ -9,3 +9,6 @@ common = {path = "../../common"}
 openmetrics = {path = "../../proto/openmetrics"}
 serde = {version = "1.0", features = ["derive"]}
 tokio = "=1.55.1"
+
+[lints]
+workspace = true

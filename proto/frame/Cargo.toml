@@ -6,3 +6,6 @@ version = "0.1.0"
 [dependencies]
 bytes = "1.4"
 common = {path = "../../common"}
+
+[lints]
+workspace = true

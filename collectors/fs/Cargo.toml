@@ -8,3 +8,6 @@ async-trait = "0.1"
 common = {path = "../../common"}
 serde = {version = "1.0", features = ["derive"]}
 systemstat = {version = "0.2"}
+
+[lints]
+workspace = true

@@ -11,3 +11,6 @@ modbus = {path = "../../proto/modbus"}
 serde = {version = "1.0", features = ["derive"]}
 tokio = {version = "=1.55.1"}
 tokio-modbus = {version = "0.17", default-features = false, features = ["tcp"]}
+
+[lints]
+workspace = true
