@@ -1,7 +1,7 @@
 // --------------------------------------------------------------------
 // Gufo Agent: exec collector implementation
 // --------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // --------------------------------------------------------------------
 
 use async_trait::async_trait;
@@ -40,11 +40,8 @@ impl TryFrom<Config> for Collector {
     type Error = AgentError;
 
     fn try_from(value: Config) -> Result<Self, Self::Error> {
-        if value.cmd.is_empty() {
-            return Err(AgentError::ConfigurationError(
-                "cmd must not be empty".to_string(),
-            ));
-        }
+        (!value.cmd.is_empty())
+            .ok_or_else(|| AgentError::ConfigurationError("cmd must not be empty".to_string()))?;
         Ok(Self {
             cmd: value.cmd,
             cd: value.cd,
