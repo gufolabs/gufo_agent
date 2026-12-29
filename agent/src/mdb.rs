@@ -1,14 +1,14 @@
 // --------------------------------------------------------------------
 // Gufo Agent: Metrics database
 // --------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // --------------------------------------------------------------------
 
 use bytes::BytesMut;
 use common::{AgentError, Labels, Measure, Value};
 use relabel::{ActiveLabels, RelabelRuleset};
 use std::collections::{BTreeMap, HashMap};
-use std::fmt;
+use std::fmt::{self, Write};
 use std::ops::Deref;
 use std::sync::Arc;
 use tokio::sync::RwLock;
@@ -56,13 +56,6 @@ struct MetricValue {
 enum ValueType {
     Counter,
     Gauge,
-}
-
-#[derive(Ord, PartialOrd, Eq, PartialEq)]
-struct OutputItem<'a> {
-    labels: &'a Labels,
-    value: String,
-    ts: u64,
 }
 
 impl ValueType {
@@ -158,44 +151,27 @@ impl MetricsDb {
         let db = self.0.read().await;
         for (family, fv) in db.data.iter() {
             if !fv.help.is_empty() {
-                fmt::write(out, format_args!("# HELP {} {}\n", family.name, fv.help,))?;
+                write!(out, "# HELP {} {}\n", family.name, fv.help)?;
             }
-            fmt::write(
-                out,
-                format_args!("# TYPE {} {}\n", family.name, fv.r#type.as_str(),),
-            )?;
-            let mut items: Vec<OutputItem> = fv
-                .values
-                .iter()
-                .map(|(labels, value)| OutputItem {
-                    labels,
-                    value: value.value.to_string(),
-                    ts: value.ts,
-                })
-                .collect();
-            items.sort();
-            for item in items.iter() {
-                fmt::write(
-                    out,
-                    format_args!(
-                        "{}{} {}{}\n",
-                        family.name,
-                        if item.labels.is_empty() {
-                            "".into()
-                        } else {
-                            format!("{{{}}}", item.labels.to_openmetrics())
-                        },
-                        item.value,
-                        if item.ts > 0 {
-                            format!(" {}", item.ts)
-                        } else {
-                            "".to_string()
-                        },
-                    ),
-                )?;
+            write!(out, "# TYPE {} {}\n", family.name, fv.r#type.as_str())?;
+            let mut items: Vec<(&Labels, &MetricValue)> = fv.values.iter().collect();
+            items.sort_by(|a, b| a.0.cmp(b.0));
+            for (labels, mv) in items {
+                write!(out, "{}", family.name)?;
+                if !labels.is_empty() {
+                    write!(out, "{{")?;
+                    labels.write_openmetrics(out)?;
+                    write!(out, "}}")?;
+                }
+                write!(out, " ")?;
+                write_value(out, &mv.value)?;
+                if mv.ts > 0 {
+                    write!(out, " {}", mv.ts)?;
+                }
+                write!(out, "\n")?;
             }
         }
-        fmt::write(out, format_args!("# EOF\n"))?;
+        write!(out, "# EOF\n")?;
         Ok(())
     }
     pub async fn to_openmetrics_string(&self) -> Result<String, AgentError> {
@@ -208,5 +184,63 @@ impl MetricsDb {
 impl Clone for MetricsDb {
     fn clone(&self) -> Self {
         MetricsDb(Arc::clone(&self.0))
+    }
+}
+
+fn write_value(out: &mut impl fmt::Write, value: &Value) -> fmt::Result {
+    match value {
+        Value::Counter(v) | Value::Gauge(v) => write!(out, "{}", v),
+        Value::CounterF(v) | Value::GaugeF(v) => write!(out, "{}", v),
+        Value::GaugeI(v) => write!(out, "{}", v),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use common::Label;
+
+    fn measure(name: &str, help: &str, value: Value, labels: Labels, ts: Option<u64>) -> Measure {
+        Measure {
+            name: name.to_string(),
+            help: help.to_string(),
+            value,
+            labels,
+            timestamp: ts,
+        }
+    }
+
+    #[tokio::test]
+    async fn test_write_openmetrics() {
+        let mut db = MetricsDb::default();
+        let data = MetricsData {
+            collector: "test",
+            labels: Arc::new(Labels::default()),
+            relabel: Arc::new(None),
+            measures: vec![
+                measure(
+                    "test_total",
+                    "Total.",
+                    Value::Counter(10),
+                    Labels::default(),
+                    None,
+                ),
+                measure(
+                    "test_gauge",
+                    "Gauge.",
+                    Value::GaugeF(1.5),
+                    Labels::new(vec![Label::new("k", "v"), Label::new("a", "b")]),
+                    Some(1700000000),
+                ),
+            ],
+            ts: 0,
+        };
+        db.apply_data(&data).await;
+        let mut buf = BytesMut::new();
+        db.write_openmetrics(&mut buf).await.unwrap();
+        assert_eq!(
+            String::from_utf8(buf.to_vec()).unwrap(),
+            "# HELP test_gauge Gauge.\n# TYPE test_gauge gauge\ntest_gauge{a=\"b\",k=\"v\"} 1.5 1700000000\n# HELP test_total Total.\n# TYPE test_total counter\ntest_total 10\n# EOF\n",
+        );
     }
 }
