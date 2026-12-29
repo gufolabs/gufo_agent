@@ -8,6 +8,7 @@ use async_trait::async_trait;
 use bytes::Bytes;
 use common::{AgentError, Collectable, Measure, counter};
 use connection::Connection;
+use frame::FrameReader;
 use serde::Deserialize;
 use std::convert::TryFrom;
 use std::net::SocketAddr;
@@ -20,9 +21,9 @@ use tokio::{
     time::timeout,
 };
 use twamp::{
-    AcceptSession, DEFAULT_COUNT, MODE_UNAUTHENTICATED, NtpTimeStamp, RequestTwSession,
-    ServerGreeting, ServerStart, SetupResponse, StartAck, StartSessions, StopSessions, TestRequest,
-    TestResponse,
+    AcceptSession, DEFAULT_COUNT, MODE_UNAUTHENTICATED, NtpTimeAnchor, NtpTimeStamp,
+    RequestTwSession, ServerGreeting, ServerStart, SetupResponse, StartAck, StartSessions,
+    StopSessions, TestRequest, TestResponse,
 };
 use udp::UdpConnection;
 
@@ -337,6 +338,11 @@ impl ClientSession {
         log::debug!("Reflecting packets from {}", addr);
         //
         let mut seq = 0u32;
+        let anchor = NtpTimeAnchor::new();
+        // Wire-format template: seeded from the standard FrameWriter output
+        // (minimum frame, zero-filled), then grown on demand up to the largest
+        // request size; smaller responses use a prefix slice
+        let mut tpl = TestResponse::template(TestResponse::min_size());
         loop {
             let req = match timeout(recv_timeout, socket.recv::<TestRequest>()).await {
                 Ok(Ok(r)) => r,
@@ -346,21 +352,28 @@ impl ClientSession {
                 // Timed out, break the loop
                 Err(_) => break,
             };
-            // Build response
-            let ts = NtpTimeStamp::now();
-            let resp = TestResponse {
+            // Build response: patch the mutable header fields in the template,
+            // the padding stays zeroed. Clamp to the minimum frame size,
+            // matching the pre-template behavior for undersized requests
+            let ts = anchor.now();
+            let size = req.pad_to.max(TestResponse::min_size());
+            if size > tpl.len() {
+                tpl.resize(size, 0);
+            }
+            TestResponse::patch(
+                &mut tpl[..size],
                 seq,
-                timestamp: ts,
-                err_estimate: 0,
-                recv_timestamp: ts,
-                sender_seq: req.seq,
-                sender_timestamp: req.timestamp,
-                sender_err_estimate: req.err_estimate,
-                sender_ttl: 255, // @todo: Get real TTL
-                pad_to: req.pad_to,
-            };
+                ts,
+                0,
+                ts,
+                req.seq,
+                req.timestamp,
+                req.err_estimate,
+                255, // @todo: Get real TTL
+            );
             //
-            stats.reflected_octets += socket.send(&resp).await? as u64 + IP_OVERHEAD + UDP_OVERHEAD;
+            stats.reflected_octets +=
+                socket.send_slice(&tpl[..size]).await? as u64 + IP_OVERHEAD + UDP_OVERHEAD;
             stats.reflected_pkt += 1;
             seq += 1;
         }

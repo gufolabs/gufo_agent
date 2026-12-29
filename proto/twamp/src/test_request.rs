@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------
 // TWAMP Test-Request structure
 // ---------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
@@ -87,6 +87,34 @@ impl FrameWriter for TestRequest {
     }
 }
 
+impl TestRequest {
+    /// Build a zero-padded wire-format template of `pad_to` size, once.
+    ///
+    /// The template is produced via the standard `FrameWriter`, so the wire
+    /// format cannot drift. On hot paths the mutable header fields are then
+    /// patched in place with `TestRequest::patch`, avoiding any per-packet
+    /// serialization and padding re-zeroing.
+    pub fn template(pad_to: usize) -> Vec<u8> {
+        let mut buf = BytesMut::new();
+        TestRequest {
+            seq: 0,
+            timestamp: NtpTimeStamp::from(0),
+            err_estimate: 0,
+            pad_to,
+        }
+        .write_bytes(&mut buf)
+        .expect("template buffer build");
+        buf.to_vec()
+    }
+    /// Patch mutable header fields into a template produced by `TestRequest::template`
+    #[inline]
+    pub fn patch(buf: &mut [u8], seq: u32, ts: NtpTimeStamp, err_estimate: u16) {
+        buf[0..4].copy_from_slice(&seq.to_be_bytes());
+        buf[4..12].copy_from_slice(&(u64::from(ts)).to_be_bytes());
+        buf[12..14].copy_from_slice(&err_estimate.to_be_bytes());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::TestRequest;
@@ -137,5 +165,40 @@ mod tests {
         let res = msg.write_bytes(&mut buf);
         assert!(res.is_ok());
         assert_eq!(buf.split(), BytesMut::from(TEST_REQUEST));
+    }
+
+    #[test]
+    fn test_test_request_template_patch() {
+        let expected = get_test_request();
+        let mut tpl = TestRequest::template(expected.pad_to);
+        assert_eq!(tpl.len(), expected.pad_to);
+        // Template has zeroed header fields
+        TestRequest::patch(
+            &mut tpl,
+            expected.seq,
+            expected.timestamp,
+            expected.err_estimate,
+        );
+        assert_eq!(tpl, TEST_REQUEST);
+    }
+
+    #[test]
+    fn test_test_request_template_is_zeroed() {
+        // The wire-format template is a zero-filled buffer of pad_to bytes
+        for pad_to in [14, 20, 64, 1500] {
+            assert_eq!(TestRequest::template(pad_to), vec![0u8; pad_to]);
+        }
+    }
+
+    #[test]
+    fn test_test_request_patch_zeroed_equals_write() {
+        // The hot-path invariant: patching a zero-filled buffer (the way the
+        // template is seeded and grown) must equal the FrameWriter output
+        let msg = get_test_request();
+        let mut zeroed = vec![0u8; msg.pad_to];
+        TestRequest::patch(&mut zeroed, msg.seq, msg.timestamp, msg.err_estimate);
+        let mut buf = BytesMut::new();
+        assert!(msg.write_bytes(&mut buf).is_ok());
+        assert_eq!(zeroed, buf);
     }
 }

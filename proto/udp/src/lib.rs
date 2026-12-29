@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------
 // UDP utilities
 // ---------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
@@ -94,5 +94,9 @@ impl UdpConnection {
         self.buffer.clear();
         frame.write_bytes(&mut self.buffer)?;
         Ok(self.socket.send(&self.buffer).await?)
+    }
+    // Send a pre-built wire-format buffer to the previously connected socket
+    pub async fn send_slice(&self, buf: &[u8]) -> AgentResult<usize> {
+        Ok(self.socket.send(buf).await?)
     }
 }
