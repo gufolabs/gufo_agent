@@ -135,11 +135,9 @@ impl TryFrom<Config> for Collector {
     fn try_from(value: Config) -> Result<Self, Self::Error> {
         let self_pid = value.self_pid.unwrap_or(false);
         // Check if configured
-        if value.pid_file.is_none() && value.pattern.is_none() && !self_pid {
-            return Err(AgentError::ConfigurationError(
-                "pid_file, pattern, or self_pid must be set".to_string(),
-            ));
-        }
+        (value.pid_file.is_some() || value.pattern.is_some() || self_pid).ok_or_else(|| {
+            AgentError::ConfigurationError("pid_file, pattern, or self_pid must be set".to_string())
+        })?;
         // Compile pattern if any
         let pattern = match value.pattern {
             Some(re) => {

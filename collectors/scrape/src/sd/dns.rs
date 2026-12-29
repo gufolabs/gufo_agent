@@ -1,7 +1,7 @@
 // --------------------------------------------------------------------
 // Gufo Agent: dns service discovery
 // --------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // --------------------------------------------------------------------
 
 use super::{LABEL_ADDRESS, ServiceDiscovery};
@@ -34,25 +34,20 @@ impl TryFrom<DnsSdConfig> for DnsSd {
     type Error = AgentError;
 
     fn try_from(value: DnsSdConfig) -> Result<Self, Self::Error> {
-        if value.query_type != "A" && value.query_type != "SRV" {
-            return Err(AgentError::ConfigurationError(
-                "query_type must be A or SRV".into(),
-            ));
-        }
+        (value.query_type == "A" || value.query_type == "SRV")
+            .ok_or_else(|| AgentError::ConfigurationError("query_type must be A or SRV".into()))?;
         match value.port {
             Some(_) => {
-                if value.query_type != "A" {
-                    return Err(AgentError::ConfigurationError(
+                (value.query_type == "A").ok_or_else(|| {
+                    AgentError::ConfigurationError(
                         "port should be set only for query_type A".into(),
-                    ));
-                }
+                    )
+                })?;
             }
             None => {
-                if value.query_type == "A" {
-                    return Err(AgentError::ConfigurationError(
-                        "port must be set for query_type A".into(),
-                    ));
-                }
+                (value.query_type != "A").ok_or_else(|| {
+                    AgentError::ConfigurationError("port must be set for query_type A".into())
+                })?;
             }
         }
         Ok(Self {

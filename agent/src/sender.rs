@@ -56,16 +56,11 @@ impl TryFrom<&SenderConfig> for Sender {
     type Error = AgentError;
 
     fn try_from(value: &SenderConfig) -> Result<Self, Self::Error> {
-        if value.r#type != *"openmetrics" {
-            return Err(AgentError::ConfigurationError(
-                "`sender.type` must be `openmetrics`".into(),
-            ));
-        }
-        if value.mode != *"pull" {
-            return Err(AgentError::ConfigurationError(
-                "`sender.mode` must be `pull`".into(),
-            ));
-        }
+        (value.r#type == "openmetrics").ok_or_else(|| {
+            AgentError::ConfigurationError("`sender.type` must be `openmetrics`".into())
+        })?;
+        (value.mode == "pull")
+            .ok_or_else(|| AgentError::ConfigurationError("`sender.mode` must be `pull`".into()))?;
         // Check HTTP settings
         let http = match &value.listen {
             Some(addr) => Some(SenderHttp {
@@ -75,12 +70,12 @@ impl TryFrom<&SenderConfig> for Sender {
                 tls_redirect: value.tls_redirect,
             }),
             None => {
-                if value.tls_redirect {
-                    return Err(AgentError::ConfigurationError(
+                (!value.tls_redirect).ok_or_else(|| {
+                    AgentError::ConfigurationError(
                         "`sender.tls_redirect` must not be set when HTTP endpoint is disabled"
                             .into(),
-                    ));
-                }
+                    )
+                })?;
                 None
             }
         };
@@ -140,12 +135,12 @@ impl TryFrom<&SenderConfig> for Sender {
                 })
             }
             None => {
-                if value.tls_redirect {
-                    return Err(AgentError::ConfigurationError(
+                (!value.tls_redirect).ok_or_else(|| {
+                    AgentError::ConfigurationError(
                         "`sender.tls_redirect` must not be set when HTTPS endpoint is disabled"
                             .into(),
-                    ));
-                }
+                    )
+                })?;
                 None
             }
         };

@@ -1,7 +1,7 @@
 // --------------------------------------------------------------------
 // Gufo Agent: spool collector implementation
 // --------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // --------------------------------------------------------------------
 
 use async_trait::async_trait;
@@ -118,9 +118,8 @@ impl Collector {
         log::debug!("Processing {:?}", path);
         // Check file is regular file
         let meta = metadata(path)?;
-        if !meta.is_file() {
-            return Err(AgentError::InternalError("not a regular file".to_string()));
-        }
+        meta.is_file()
+            .ok_or_else(|| AgentError::InternalError("not a regular file".to_string()))?;
         //
         let data = read_to_string(path)?;
         let parsed = parse(data.as_str(), &self.parse_cfg)?;
