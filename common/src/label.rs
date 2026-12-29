@@ -1,10 +1,11 @@
 // --------------------------------------------------------------------
 // Gufo Agent: Label definitions
 // --------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // --------------------------------------------------------------------
 
 use std::collections::BTreeMap;
+use std::fmt::{self, Write};
 use std::slice::Iter;
 
 #[derive(Debug, Hash, Eq, PartialEq, Clone, Ord, PartialOrd)]
@@ -95,17 +96,19 @@ impl Labels {
         v3.update_map(&mut map);
         Labels::new(map.iter().map(|(k, v)| Label::new(k, v)).collect())
     }
-    pub fn to_openmetrics(&self) -> String {
-        match &self.0 {
-            Some(labels) => {
-                let s: Vec<String> = labels
-                    .iter()
-                    .map(|x| format!("{}=\"{}\"", x.key, x.value))
-                    .collect();
-                s.join(",")
+    // Write labels in OpenMetrics format: key="value",key="value"
+    pub fn write_openmetrics(&self, out: &mut impl fmt::Write) -> fmt::Result {
+        if let Some(labels) = &self.0 {
+            let mut first = true;
+            for x in labels.iter() {
+                if !first {
+                    out.write_str(",")?;
+                }
+                write!(out, "{}=\"{}\"", x.key, x.value)?;
+                first = false;
             }
-            None => "".into(),
         }
+        Ok(())
     }
 }
 
