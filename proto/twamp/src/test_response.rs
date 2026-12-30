@@ -63,6 +63,12 @@ impl FrameReader for TestResponse {
     }
     fn parse(s: &mut BytesMut) -> Result<TestResponse, AgentError> {
         let pad_to = s.len();
+        // Guard against a truncated datagram: the fixed-width fields below are
+        // read unconditionally, so a buffer shorter than the frame panics the
+        // task via `Buf::get_*` instead of surfacing as a parse error
+        if pad_to < TestResponse::min_size() {
+            return Err(AgentError::FrameError("truncated frame".into()));
+        }
         // Sequence number, 4 octets
         let seq = s.get_u32();
         // Timestamp, 8 octets
@@ -190,6 +196,7 @@ impl TestResponse {
 mod tests {
     use super::TestResponse;
     use bytes::{Buf, BytesMut};
+    use common::AgentError;
     use frame::{FrameReader, FrameWriter};
 
     static TEST_RESPONSE: &[u8] = &[
@@ -233,6 +240,19 @@ mod tests {
         assert_eq!(buf.remaining(), 0);
         assert!(res.is_ok());
         assert_eq!(res.unwrap(), expected);
+    }
+
+    #[test]
+    fn test_test_response_parse_truncated() {
+        // A datagram shorter than the fixed-width header must surface as a
+        // parse error, not panic the task via `Buf::get_*`
+        for len in 0..TestResponse::min_size() {
+            let mut buf = BytesMut::from(&TEST_RESPONSE[..len]);
+            assert!(matches!(
+                TestResponse::parse(&mut buf),
+                Err(AgentError::FrameError(_))
+            ));
+        }
     }
 
     #[test]

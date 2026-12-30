@@ -62,6 +62,15 @@ impl UdpConnection {
             }
         }
     }
+    /// Attempt a non-blocking receive and parse of a single frame.
+    /// `Err` with the `WouldBlock` kind means no datagram is available yet;
+    /// any other `Err` is a network or parse error.
+    pub fn try_recv<T: FrameReader>(&mut self) -> std::io::Result<T> {
+        self.buffer.clear();
+        self.socket.try_recv_buf(&mut self.buffer)?;
+        T::parse(&mut self.buffer)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))
+    }
     pub async fn recv_from<T: FrameReader>(&mut self) -> Result<(T, SocketAddr), AgentError> {
         self.buffer.clear();
         loop {

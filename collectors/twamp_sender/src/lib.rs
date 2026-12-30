@@ -401,8 +401,11 @@ impl TestSession {
         let anchor = NtpTimeAnchor::new();
         let mut pkt_sent = 0u64;
         let mut seq = 0u64;
-        let mut now = tokio::time::Instant::now();
-        let mut err_ns = 0u64;
+        // Absolute send deadline: each interval is added to the previous
+        // deadline, so coarse timer-wakeup error does not accumulate as
+        // pacing drift (the old err_ns correction only compensated late
+        // wakeups and let the residual drift through).
+        let mut deadline = tokio::time::Instant::now();
         // Wire-format template: seeded from the standard FrameWriter output
         // (minimum frame, zero-filled), then grown on demand up to the largest
         // packet of the model; smaller packets use a prefix slice
@@ -436,20 +439,12 @@ impl TestSession {
             if pkt.next_ns == 0 {
                 continue; // Flood mode
             }
-            // Wait for next packet time
-            if err_ns < pkt.next_ns {
-                let delta_ns = pkt.next_ns - err_ns;
-                tokio::time::sleep_until(now + Duration::from_nanos(delta_ns)).await;
-                // As for version 1.2, Tokio timer has precision about 1ms,
-                // It will lead to significant drift ever on 50pps rates.
-                // so we need to add error correction to be more precise.
-                let prev_now = now;
-                now = tokio::time::Instant::now();
-                let real_delta_ns = (now - prev_now).as_nanos() as u64;
-                err_ns = real_delta_ns - delta_ns;
-            } else {
-                err_ns -= pkt.next_ns;
-            }
+            // Advance the absolute deadline and wait for the next packet time.
+            // The deadline is absolute, so coarse timer-wakeup error does not
+            // accumulate into pacing drift; sleeping (rather than busy-waiting)
+            // keeps the runtime worker free for the rest of the agent.
+            deadline += Duration::from_nanos(pkt.next_ns);
+            tokio::time::sleep_until(deadline).await;
         }
         Ok(SenderStats {
             pkt_sent,
@@ -491,33 +486,35 @@ impl TestSession {
         'main: for count in 0..n_packets {
             let mut ts: NtpTimeStamp;
             let n: u64;
-            // Try to read response,
-            // @todo: Replace with UDPConnection
+            // Read the response: take the non-blocking path first (a
+            // datagram is already buffered, no timer is allocated) and fall
+            // back to a bounded wait only when the socket is empty
             loop {
-                match timeout(r_timeout, socket.readable()).await {
-                    Ok(r) => {
-                        if let Err(e) = r {
-                            cold_path();
-                            return Err(AgentError::IoError(e));
-                        }
-                    }
-                    Err(_) => {
-                        log::info!("[{}] Receiver timed out", &id);
-                        break 'main;
-                    }
-                }
                 ts = anchor.now();
-                n = match socket.try_recv_buf(&mut buf) {
-                    Ok(n) => n as u64,
+                match socket.try_recv_buf(&mut buf) {
+                    Ok(len) => {
+                        n = len as u64;
+                        break;
+                    }
                     Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                        continue;
+                        match timeout(r_timeout, socket.readable()).await {
+                            Ok(r) => {
+                                if let Err(e) = r {
+                                    cold_path();
+                                    return Err(AgentError::IoError(e));
+                                }
+                            }
+                            Err(_) => {
+                                log::info!("[{}] Receiver timed out", &id);
+                                break 'main;
+                            }
+                        }
                     }
                     Err(e) => {
                         cold_path();
                         return Err(AgentError::NetworkError(e.to_string()));
                     }
-                };
-                break;
+                }
             }
             // Parse request
             let resp = match TestResponse::parse(&mut buf) {
@@ -557,9 +554,11 @@ impl TestSession {
                 resp.sender_timestamp - resp.recv_timestamp
             };
             out_timing.apply_ns(out_delay.num_nanoseconds());
-            // Detect loss
-            in_loss = resp.seq as u64 - count;
-            out_loss = (resp.sender_seq - resp.seq) as u64;
+            // Detect loss: keep the worst gap observed over the session
+            // (values are cumulative under in-order delivery, but reordering
+            // can make the last value under-report)
+            in_loss = in_loss.max(resp.seq.saturating_sub(count as u32) as u64);
+            out_loss = out_loss.max(resp.sender_seq.saturating_sub(resp.seq) as u64);
             // let out_hops = 255 - resp.sender_ttl;
             // if out_hops > out_max_hops {
             //     out_max_hops = out_hops

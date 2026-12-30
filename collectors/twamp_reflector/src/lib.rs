@@ -344,13 +344,23 @@ impl ClientSession {
         // request size; smaller responses use a prefix slice
         let mut tpl = TestResponse::template(TestResponse::min_size());
         loop {
-            let req = match timeout(recv_timeout, socket.recv::<TestRequest>()).await {
-                Ok(Ok(r)) => r,
-                // recv_from returns an error
-                // We'd expected truncated frames on high load, so count it as a loss
-                Ok(Err(_)) => continue,
-                // Timed out, break the loop
-                Err(_) => break,
+            // Take the non-blocking path first: a request is already
+            // buffered, so no timer is allocated; only fall back to a
+            // bounded wait when the socket is empty
+            let req = match socket.try_recv::<TestRequest>() {
+                Ok(r) => r,
+                Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    match timeout(recv_timeout, socket.recv::<TestRequest>()).await {
+                        Ok(Ok(r)) => r,
+                        // recv_from returns an error
+                        // We'd expected truncated frames on high load, so count it as a loss
+                        Ok(Err(_)) => continue,
+                        // Timed out, break the loop
+                        Err(_) => break,
+                    }
+                }
+                // A truncated frame on high load: count it as a loss
+                Err(_) => continue,
             };
             // Build response: patch the mutable header fields in the template,
             // the padding stays zeroed. Clamp to the minimum frame size,
