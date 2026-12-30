@@ -69,7 +69,7 @@ impl FrameWriter for StartAck {
 #[cfg(test)]
 mod tests {
     use super::StartAck;
-    use bytes::{Buf, BytesMut};
+    use bytes::BytesMut;
     use frame::{FrameReader, FrameWriter};
 
     static START_ACK: &[u8] = &[

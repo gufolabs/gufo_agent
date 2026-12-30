@@ -111,7 +111,7 @@ impl FrameWriter for ServerGreeting {
 mod tests {
     use super::ServerGreeting;
     use crate::MODE_UNAUTHENTICATED;
-    use bytes::{Buf, Bytes, BytesMut};
+    use bytes::{Bytes, BytesMut};
     use frame::{FrameReader, FrameWriter};
 
     static SERVER_GREETING1: &[u8] = &[

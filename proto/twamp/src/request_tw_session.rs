@@ -271,7 +271,7 @@ impl FrameWriter for RequestTwSession {
 #[cfg(test)]
 mod tests {
     use super::{IpVn, RequestTwSession};
-    use bytes::{Buf, BytesMut};
+    use bytes::BytesMut;
     use frame::{FrameReader, FrameWriter};
     use std::net::{IpAddr, Ipv4Addr};
 

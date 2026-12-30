@@ -198,7 +198,7 @@ impl TestResponse {
 #[cfg(test)]
 mod tests {
     use super::TestResponse;
-    use bytes::{Buf, BytesMut};
+    use bytes::BytesMut;
     use common::AgentError;
     use frame::{FrameReader, FrameWriter};
 

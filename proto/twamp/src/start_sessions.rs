@@ -70,7 +70,7 @@ impl FrameWriter for StartSessions {
 #[cfg(test)]
 mod tests {
     use super::StartSessions;
-    use bytes::{Buf, BytesMut};
+    use bytes::BytesMut;
     use frame::{FrameReader, FrameWriter};
 
     static START_SESSIONS: &[u8] = &[

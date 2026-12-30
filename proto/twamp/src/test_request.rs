@@ -127,7 +127,7 @@ impl TestRequest {
 #[cfg(test)]
 mod tests {
     use super::TestRequest;
-    use bytes::{Buf, BytesMut};
+    use bytes::BytesMut;
     use common::AgentError;
     use frame::{FrameReader, FrameWriter};
 

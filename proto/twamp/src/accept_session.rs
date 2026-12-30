@@ -87,7 +87,7 @@ impl FrameWriter for AcceptSession {
 #[cfg(test)]
 mod tests {
     use super::AcceptSession;
-    use bytes::{Buf, BytesMut};
+    use bytes::BytesMut;
     use frame::{FrameReader, FrameWriter};
 
     static ACCEPT_SESSION: &[u8] = &[

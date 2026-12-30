@@ -96,7 +96,7 @@ impl FrameWriter for ServerStart {
 #[cfg(test)]
 mod tests {
     use super::ServerStart;
-    use bytes::{Buf, Bytes, BytesMut};
+    use bytes::{Bytes, BytesMut};
     use frame::{FrameReader, FrameWriter};
 
     static SERVER_START: &[u8] = &[
