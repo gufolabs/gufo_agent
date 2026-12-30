@@ -17,15 +17,15 @@ use nom::{
 
 #[derive(Debug)]
 pub(crate) enum InfoItem<'a> {
-    Value(&'a str, InfoValue<'a>),
+    Value(&'a str, InfoValue),
     Ignored,
 }
 
 #[derive(Debug)]
-pub(crate) enum InfoValue<'a> {
+pub(crate) enum InfoValue {
     Int(i64),
     Float(f32),
-    Str(&'a str),
+    Str,
 }
 
 pub(crate) fn parse(input: &str) -> AgentResult<Vec<InfoItem<'_>>> {
@@ -51,27 +51,27 @@ fn parse_key_value(input: &str) -> IResult<&str, InfoItem<'_>> {
     Ok((input, InfoItem::Value(k, v)))
 }
 
-fn parse_value(input: &str) -> IResult<&str, InfoValue<'_>> {
+fn parse_value(input: &str) -> IResult<&str, InfoValue> {
     let (input, value) = alt((parse_int, parse_float, parse_str)).parse(input)?;
     Ok((input, value))
 }
 
-fn parse_int(input: &str) -> IResult<&str, InfoValue<'_>> {
+fn parse_int(input: &str) -> IResult<&str, InfoValue> {
     let (input, value) = recognize((opt(tag("-")), digit1)).parse(input)?;
     let (input, _) = end(input)?;
     Ok((input, InfoValue::Int(value.parse().unwrap_or(0))))
 }
 
-fn parse_float(input: &str) -> IResult<&str, InfoValue<'_>> {
+fn parse_float(input: &str) -> IResult<&str, InfoValue> {
     let (input, value) = recognize((opt(tag("-")), digit1, tag("."), digit1)).parse(input)?;
     let (input, _) = end(input)?;
     Ok((input, InfoValue::Float(value.parse().unwrap_or(0.0))))
 }
 
-fn parse_str(input: &str) -> IResult<&str, InfoValue<'_>> {
-    let (input, value) = not_line_ending(input)?;
+fn parse_str(input: &str) -> IResult<&str, InfoValue> {
+    let (input, _) = not_line_ending(input)?;
     let (input, _) = end(input)?;
-    Ok((input, InfoValue::Str(value)))
+    Ok((input, InfoValue::Str))
 }
 
 fn skip_line(input: &str) -> IResult<&str, InfoItem<'_>> {

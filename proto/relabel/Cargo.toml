@@ -12,3 +12,6 @@ aho-corasick = "1.0"
 
 [dev-dependencies]
 serde_yaml = "0.9"
+
+[lints]
+workspace = true

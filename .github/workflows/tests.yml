@@ -34,16 +34,16 @@ jobs:
         run: cargo fmt --check
 
       - name: Check Rust Code
-        run: cargo check
+        run: cargo --config build.warnings='"deny"' check
 
       - name: Check Rust Code (Clippy)
-        run: cargo clippy
+        run: cargo --config build.warnings='"deny"' clippy
 
       - name: Check Rust Tests
-        run: cargo check --tests
+        run: cargo --config build.warnings='"deny"' check --tests
 
       - name: Check Rust Tests (Clippy)
-        run: cargo clippy --tests
+        run: cargo --config build.warnings='"deny"' clippy --tests
 
       - name: Run Rust Tests
-        run: cargo test
+        run: cargo --config build.warnings='"deny"' test
