@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------
 // TWAMP Server-Start
 // ---------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
@@ -44,7 +44,10 @@ impl FrameReader for ServerStart {
     fn min_size() -> usize {
         48
     }
-    fn parse(s: &mut BytesMut) -> Result<ServerStart, AgentError> {
+    fn parse(s: &[u8]) -> Result<ServerStart, AgentError> {
+        // A local cursor over the slice, so the `Buf` read
+        // methods below can advance without touching the caller's data
+        let mut s = s;
         // MBZ, 15 octets
         s.advance(15);
         // Accept, 1 octet
@@ -126,10 +129,9 @@ mod tests {
 
     #[test]
     fn test_server_start_parse() {
-        let mut buf = BytesMut::from(SERVER_START);
+        let data = Vec::from(SERVER_START);
         let expected = get_server_start();
-        let res = ServerStart::parse(&mut buf);
-        assert_eq!(buf.remaining(), 0);
+        let res = ServerStart::parse(&data[..]);
         assert!(res.is_ok());
         assert_eq!(res.unwrap(), expected);
     }

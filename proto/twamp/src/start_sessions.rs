@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------
 // TWAMP Start-Sessions
 // ---------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
@@ -35,7 +35,10 @@ impl FrameReader for StartSessions {
     fn min_size() -> usize {
         32
     }
-    fn parse(s: &mut BytesMut) -> Result<StartSessions, AgentError> {
+    fn parse(s: &[u8]) -> Result<StartSessions, AgentError> {
+        // A local cursor over the slice, so the `Buf` read
+        // methods below can advance without touching the caller's data
+        let mut s = s;
         // Command, 1 octet
         let cmd = s.get_u8();
         if cmd != CMD_START_SESSIONS {
@@ -89,10 +92,9 @@ mod tests {
 
     #[test]
     fn test_start_sessions_parse() {
-        let mut buf = BytesMut::from(START_SESSIONS);
+        let data = Vec::from(START_SESSIONS);
         let expected = get_start_sessions();
-        let res = StartSessions::parse(&mut buf);
-        assert_eq!(buf.remaining(), 0);
+        let res = StartSessions::parse(&data[..]);
         assert!(res.is_ok());
         assert_eq!(res.unwrap(), expected);
     }

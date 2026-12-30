@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------
 // TWAMP Accept-Session
 // ---------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
@@ -43,7 +43,10 @@ impl FrameReader for AcceptSession {
     fn min_size() -> usize {
         48
     }
-    fn parse(s: &mut BytesMut) -> Result<AcceptSession, AgentError> {
+    fn parse(s: &[u8]) -> Result<AcceptSession, AgentError> {
+        // A local cursor over the slice, so the `Buf` read
+        // methods below can advance without touching the caller's data
+        let mut s = s;
         // Accept, 1 octet
         let accept = s.get_u8();
         // MBZ, 1 octet
@@ -113,10 +116,9 @@ mod tests {
 
     #[test]
     fn test_accept_session_parse() {
-        let mut buf = BytesMut::from(ACCEPT_SESSION);
+        let data = Vec::from(ACCEPT_SESSION);
         let expected = get_accept_session();
-        let res = AcceptSession::parse(&mut buf);
-        assert_eq!(buf.remaining(), 0);
+        let res = AcceptSession::parse(&data[..]);
         assert!(res.is_ok());
         assert_eq!(res.unwrap(), expected);
     }

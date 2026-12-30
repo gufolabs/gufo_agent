@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------
 // Start-Ack structure
 // ---------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
@@ -37,7 +37,10 @@ impl FrameReader for StartAck {
     fn min_size() -> usize {
         32
     }
-    fn parse(s: &mut BytesMut) -> Result<StartAck, AgentError> {
+    fn parse(s: &[u8]) -> Result<StartAck, AgentError> {
+        // A local cursor over the slice, so the `Buf` read
+        // methods below can advance without touching the caller's data
+        let mut s = s;
         // Accept, 1 octet
         let accept = s.get_u8();
         // MBZ, 15 octets
@@ -88,10 +91,9 @@ mod tests {
 
     #[test]
     fn test_start_ack_parse() {
-        let mut buf = BytesMut::from(START_ACK);
+        let data = Vec::from(START_ACK);
         let expected = get_start_sessions();
-        let res = StartAck::parse(&mut buf);
-        assert_eq!(buf.remaining(), 0);
+        let res = StartAck::parse(&data[..]);
         assert!(res.is_ok());
         assert_eq!(res.unwrap(), expected);
     }

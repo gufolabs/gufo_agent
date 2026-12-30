@@ -1,7 +1,7 @@
 // ------------------------------------------------------------------------
 // Gufo Agent: iai benches for TWAMP protocol implementation
 // ------------------------------------------------------------------------
-// Copyright (C) 2023, Gufo Labs
+// Copyright (C) 2023-2026, Gufo Labs
 // See LICENSE.md for details
 // ------------------------------------------------------------------------
 
@@ -43,8 +43,8 @@ pub fn parse_test_request() {
         0x00, 0x0f, // Err estimate, 2 octets
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // Padding, 6 octets, up to 20 octets
     ];
-    let mut buf = BytesMut::from(TEST_REQUEST);
-    TestRequest::parse(&mut buf);
+    let mut buf = Vec::from(TEST_REQUEST);
+    TestRequest::parse(&buf[..]);
 }
 
 #[inline(never)]
@@ -79,8 +79,8 @@ pub fn parse_test_response() {
         0xfa, // Sender TTL
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // Padding, 9 octets
     ];
-    let mut buf = BytesMut::from(TEST_RESPONSE);
-    TestResponse::parse(&mut buf);
+    let mut buf = Vec::from(TEST_RESPONSE);
+    TestResponse::parse(&buf[..]);
 }
 
 main!(
