@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------
 // G.729 Packet model
 // ---------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
@@ -35,6 +35,9 @@ impl GetPacket for G729Model {
             size: 20 + 8 + 12 + 20,
             next_ns: NS / 50,
         }
+    }
+    fn max_size(&self) -> usize {
+        20 + 8 + 12 + 20
     }
     fn get_emodel(&self) -> Option<&'static CodecEModel> {
         Some(&G729_CODEC_EMODEL)

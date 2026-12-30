@@ -339,12 +339,21 @@ impl TestSession {
             .map_err(|_| AgentError::ConfigurationError("Address parse error".into()))?;
         //
         let udp_overhead: usize = if addr.is_ipv4() { 20 + 8 } else { 40 + 8 };
+        // The largest response the reflector can send back: the request is
+        // padded to the model's largest frame, the response to at least the
+        // minimum frame size
+        let max_response_size = self
+            .model
+            .max_size()
+            .saturating_sub(udp_overhead)
+            .max(TestResponse::min_size());
         let (recv_result, sender_result) = tokio::join!(
             TestSession::run_test_receiver(
                 self.id.clone(),
                 shared_socket.clone(),
                 self.n_packets,
-                udp_overhead
+                udp_overhead,
+                max_response_size
             ),
             TestSession::run_test_sender(
                 self.id.clone(),
@@ -380,8 +389,17 @@ impl TestSession {
         socket: Arc<UdpSocket>,
         n_packets: u64,
         udp_overhead: usize,
+        max_response_size: usize,
     ) -> Result<ReceiverStats, &'static str> {
-        match TestSession::test_receiver(id.clone(), socket, n_packets, udp_overhead).await {
+        match TestSession::test_receiver(
+            id.clone(),
+            socket,
+            n_packets,
+            udp_overhead,
+            max_response_size,
+        )
+        .await
+        {
             Ok(r) => Ok(r),
             Err(e) => {
                 log::error!("[{}] Receiver error: {}", &id, e);
@@ -458,6 +476,7 @@ impl TestSession {
         socket: Arc<UdpSocket>,
         n_packets: u64,
         udp_overhead: usize,
+        max_response_size: usize,
     ) -> Result<ReceiverStats, AgentError> {
         // Timeout
         let r_timeout = Duration::from_nanos(3_000_000_000);
@@ -483,8 +502,9 @@ impl TestSession {
         // A plain Vec keeps the whole capacity available after each
         // `clear()`: unlike `BytesMut`, it has no consumed-start cursor, so
         // the receive window never shrinks and datagrams are never
-        // truncated by the kernel
-        let mut buf: Vec<u8> = vec![0u8; 16384];
+        // truncated by the kernel. Sized exactly for the largest response
+        // the reflector can send back
+        let mut buf: Vec<u8> = vec![0u8; max_response_size];
         let t0 = Instant::now();
         let anchor = NtpTimeAnchor::new();
         'main: for count in 0..n_packets {

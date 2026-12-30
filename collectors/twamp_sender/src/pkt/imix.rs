@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------
 // IMix packet model
 // ---------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
@@ -40,6 +40,9 @@ impl GetPacket for ImixModel {
             size: IMIX_SAMPLE[seq as usize % IMIX_SAMPLE_COUNT],
             next_ns: self.next_ns,
         }
+    }
+    fn max_size(&self) -> usize {
+        IMIX1.max(IMIX2).max(IMIX3)
     }
 }
 

@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------
 // Constant bitrate Packet Model
 // ---------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
@@ -42,6 +42,9 @@ impl GetPacket for CbrModel {
             size: self.size,
             next_ns: self.next_ns,
         }
+    }
+    fn max_size(&self) -> usize {
+        self.size
     }
 }
 

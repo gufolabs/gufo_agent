@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------
 // G.711 Packet model
 // ---------------------------------------------------------------------
-// Copyright (C) 2021-2023 The NOC Project
+// Copyright (C) 2021-2026 The NOC Project
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
@@ -35,6 +35,9 @@ impl GetPacket for G711Model {
             size: 20 + 8 + 12 + 160,
             next_ns: NS / 50,
         }
+    }
+    fn max_size(&self) -> usize {
+        20 + 8 + 12 + 160
     }
     fn get_emodel(&self) -> Option<&'static CodecEModel> {
         Some(&G711_CODEC_EMODEL)

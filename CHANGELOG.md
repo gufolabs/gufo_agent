@@ -38,6 +38,7 @@ To see unreleased changes, please see the
 * TWAMP pacing and hot loop: drift-free absolute-deadline send pacing, non-blocking receive fast path (`UdpConnection::try_recv`) that skips per-packet timer allocation, and `in_loss`/`out_loss` now track the worst gap over the session
 * Fix silent UDP datagram truncation: `FrameReader::parse` now takes `&[u8]` (a pure read) instead of consuming a `BytesMut`, whose consumed-start cursor shrank the receive window after every parsed frame and made the kernel discard excess bytes; UDP and control-channel receive buffers are now `Vec<u8>` that keep their full capacity across `clear()`
 * TWAMP receiver: clear the read buffer after a failed parse, so a single corrupt or truncated datagram no longer poisons every subsequent read of the session
+* TWAMP receiver: the response read buffer is now sized exactly for the largest frame of the configured packet model instead of a fixed 16384 bytes
 * Unify configuration validation on `bool::ok_or_else` in `sender`, `procstat`, `spool`, `exec`, and `scrape`
 * Minor cleanups: `BTreeMap::entry` in the metrics database and `str::strip_circumfix` for `/proc` process names
 * Move the `[profile.release]` settings from the `main` package to the workspace root and enable `trim-paths = "object"`: release builds strip debuginfo and no longer embed absolute build paths
