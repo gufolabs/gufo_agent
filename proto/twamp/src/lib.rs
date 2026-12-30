@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------
 // TWAMP Protocol Frames
 // ---------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
@@ -46,7 +46,7 @@ mod test_request;
 mod test_response;
 
 pub use accept_session::AcceptSession;
-pub use ntp::NtpTimeStamp;
+pub use ntp::{NtpTimeAnchor, NtpTimeStamp};
 pub use request_tw_session::{IpVn, RequestTwSession};
 pub use server_greeting::ServerGreeting;
 pub use server_start::ServerStart;

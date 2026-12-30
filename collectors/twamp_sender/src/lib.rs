@@ -11,7 +11,7 @@ use async_trait::async_trait;
 use bytes::{Bytes, BytesMut};
 use common::{AgentError, Collectable, Measure, Timing, counter, gauge, gauge_f};
 use connection::Connection;
-use frame::{FrameReader, FrameWriter};
+use frame::FrameReader;
 use serde::Deserialize;
 use std::hint::cold_path;
 use std::net::SocketAddr;
@@ -23,9 +23,9 @@ use tokio::{
 };
 use tos::dscp_to_tos;
 use twamp::{
-    ACCEPT_OK, AcceptSession, IpVn, MODE_REFUSED, MODE_UNAUTHENTICATED, NtpTimeStamp,
-    PAD_UNAUTHENTICATED, RequestTwSession, ServerGreeting, ServerStart, SetupResponse, StartAck,
-    StartSessions, StopSessions, TestRequest, TestResponse,
+    ACCEPT_OK, AcceptSession, IpVn, MODE_REFUSED, MODE_UNAUTHENTICATED, NtpTimeAnchor,
+    NtpTimeStamp, PAD_UNAUTHENTICATED, RequestTwSession, ServerGreeting, ServerStart,
+    SetupResponse, StartAck, StartSessions, StopSessions, TestRequest, TestResponse,
 };
 
 // Collector config
@@ -396,37 +396,37 @@ impl TestSession {
         n_packets: u64,
         udp_overhead: usize,
     ) -> Result<SenderStats, AgentError> {
-        let mut buf = BytesMut::with_capacity(16384);
         let mut out_octets = 0u64;
         let t0 = Instant::now();
+        let anchor = NtpTimeAnchor::new();
         let mut pkt_sent = 0u64;
         let mut seq = 0u64;
         let mut now = tokio::time::Instant::now();
         let mut err_ns = 0u64;
+        // Wire-format template: seeded from the standard FrameWriter output
+        // (minimum frame, zero-filled), then grown on demand up to the largest
+        // packet of the model; smaller packets use a prefix slice
+        let mut tpl = TestRequest::template(TestRequest::min_size());
         loop {
             let pkt = model.get_packet(seq);
-            let req = TestRequest {
-                seq: pkt.seq as u32,
-                timestamp: NtpTimeStamp::now(),
-                err_estimate: 0,
-                pad_to: pkt.size - udp_overhead,
-            };
-            if let Err(e) = req.write_bytes(&mut buf) {
-                cold_path();
-                return Err(e);
+            // Clamp to the minimum frame size, matching the pre-template
+            // behavior for oversized network overhead (e.g. G.729 over IPv6)
+            let size = pkt
+                .size
+                .saturating_sub(udp_overhead)
+                .max(TestRequest::min_size());
+            if size > tpl.len() {
+                tpl.resize(size, 0);
             }
+            // Patch the mutable header fields, the padding stays zeroed
+            TestRequest::patch(&mut tpl[..size], pkt.seq as u32, anchor.now(), 0);
             //
-            out_octets += match socket.send(&buf).await {
-                Ok(n) => n,
-                Err(e) => {
-                    cold_path();
-                    return Err(AgentError::IoError(e));
-                }
-            } as u64
-                + udp_overhead as u64;
+            if let Err(e) = socket.send(&tpl[..size]).await {
+                cold_path();
+                return Err(AgentError::IoError(e));
+            }
+            out_octets += size as u64 + udp_overhead as u64;
             pkt_sent += 1;
-            // Reset buffer pointer
-            buf.clear();
             //
             seq += 1;
             if seq == n_packets {
@@ -487,6 +487,7 @@ impl TestSession {
         //
         let mut buf = BytesMut::with_capacity(16384);
         let t0 = Instant::now();
+        let anchor = NtpTimeAnchor::new();
         'main: for count in 0..n_packets {
             let mut ts: NtpTimeStamp;
             let n: u64;
@@ -505,7 +506,7 @@ impl TestSession {
                         break 'main;
                     }
                 }
-                ts = NtpTimeStamp::now();
+                ts = anchor.now();
                 n = match socket.try_recv_buf(&mut buf) {
                     Ok(n) => n as u64,
                     Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
