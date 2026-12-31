@@ -525,6 +525,10 @@ impl TestSession {
                 Ok(r) => r,
                 // Flood models may lead to broken frames
                 Err(_) => {
+                    // Clear the stale datagram: `try_recv_buf` appends behind
+                    // the current length, so the next read would keep parsing
+                    // a prefix of the corrupt frame
+                    buf.clear();
                     cold_path();
                     continue;
                 }

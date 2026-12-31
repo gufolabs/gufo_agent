@@ -43,7 +43,7 @@ pub fn parse_test_request() {
         0x00, 0x0f, // Err estimate, 2 octets
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // Padding, 6 octets, up to 20 octets
     ];
-    let mut buf = Vec::from(TEST_REQUEST);
+    let buf = Vec::from(TEST_REQUEST);
     TestRequest::parse(&buf[..]);
 }
 
@@ -79,7 +79,7 @@ pub fn parse_test_response() {
         0xfa, // Sender TTL
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // Padding, 9 octets
     ];
-    let mut buf = Vec::from(TEST_RESPONSE);
+    let buf = Vec::from(TEST_RESPONSE);
     TestResponse::parse(&buf[..]);
 }
 
