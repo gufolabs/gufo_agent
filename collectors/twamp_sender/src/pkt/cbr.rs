@@ -72,5 +72,8 @@ mod tests {
             next_ns: 100_000,
         };
         assert_eq!(pkt, expected);
+        // The receive buffer is sized from `max_size()`: it must match the
+        // configured packet size
+        assert_eq!(model.max_size(), 100);
     }
 }
