@@ -349,14 +349,14 @@ impl TestSession {
             .max(TestResponse::min_size());
         let (recv_result, sender_result) = tokio::join!(
             TestSession::run_test_receiver(
-                self.id.clone(),
+                &self.id,
                 shared_socket.clone(),
                 self.n_packets,
                 udp_overhead,
                 max_response_size
             ),
             TestSession::run_test_sender(
-                self.id.clone(),
+                &self.id,
                 shared_socket.clone(),
                 &self.model,
                 self.n_packets,
@@ -370,7 +370,7 @@ impl TestSession {
         }
     }
     async fn run_test_sender(
-        id: String,
+        id: &str,
         socket: Arc<UdpSocket>,
         model: &PacketModel,
         n_packets: u64,
@@ -385,24 +385,18 @@ impl TestSession {
         }
     }
     async fn run_test_receiver(
-        id: String,
+        id: &str,
         socket: Arc<UdpSocket>,
         n_packets: u64,
         udp_overhead: usize,
         max_response_size: usize,
     ) -> Result<ReceiverStats, &'static str> {
-        match TestSession::test_receiver(
-            id.clone(),
-            socket,
-            n_packets,
-            udp_overhead,
-            max_response_size,
-        )
-        .await
+        match TestSession::test_receiver(id, socket, n_packets, udp_overhead, max_response_size)
+            .await
         {
             Ok(r) => Ok(r),
             Err(e) => {
-                log::error!("[{}] Receiver error: {}", &id, e);
+                log::error!("[{}] Receiver error: {}", id, e);
                 Err("receiver error")
             }
         }
@@ -472,7 +466,7 @@ impl TestSession {
     }
     #[optimize(speed)]
     async fn test_receiver(
-        id: String,
+        id: &str,
         socket: Arc<UdpSocket>,
         n_packets: u64,
         udp_overhead: usize,
@@ -529,7 +523,7 @@ impl TestSession {
                                 }
                             }
                             Err(_) => {
-                                log::info!("[{}] Receiver timed out", &id);
+                                log::info!("[{}] Receiver timed out", id);
                                 break 'main;
                             }
                         }
