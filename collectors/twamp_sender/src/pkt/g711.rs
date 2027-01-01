@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------
 // G.711 Packet model
 // ---------------------------------------------------------------------
-// Copyright (C) 2021-2026 The NOC Project
+// Copyright (C) 2021-2027 The NOC Project
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
-use super::{GetPacket, NS, Packet};
+use super::{NS, PacketSchedule, TrafficModel};
 use common::AgentError;
 use emodel::{CodecEModel, G711_CODEC_EMODEL};
 use serde::Deserialize;
@@ -31,12 +31,11 @@ impl TryFrom<serde_yaml::Value> for G711Model {
 // IPv4 header (20) + UDP (8) + TWAMP header (12) + 160 octets of payload
 const SIZE: usize = 20 + 8 + 12 + 160;
 
-impl GetPacket for G711Model {
-    fn get_packet(&self, seq: u64) -> Packet {
-        Packet {
-            seq,
-            size: SIZE,
+impl TrafficModel for G711Model {
+    fn schedule(&self) -> PacketSchedule {
+        PacketSchedule::Uniform {
             next_ns: NS / 50,
+            size: SIZE,
         }
     }
     fn max_size(&self) -> usize {
@@ -51,7 +50,7 @@ impl GetPacket for G711Model {
 mod tests {
     use super::*;
     use crate::Config;
-    use crate::pkt::{GetPacket, PacketModel};
+    use crate::pkt::{PacketModel, PacketSchedule};
 
     #[test]
     fn test_g711_model() {
@@ -62,13 +61,20 @@ mod tests {
         "###;
         let cfg = serde_yaml::from_str::<Config>(yaml).unwrap();
         let model = PacketModel::try_from(cfg).unwrap();
-        let pkt = model.get_packet(0);
-        let expected = Packet {
-            seq: 0,
-            size: 200,
-            next_ns: 20_000_000,
-        };
-        assert_eq!(pkt, expected);
+        // The schedule is the hot-path source of truth: it must agree with
+        // `max_size`
+        let sched = model.schedule();
+        assert_eq!(
+            sched,
+            PacketSchedule::Uniform {
+                next_ns: 20_000_000,
+                size: SIZE
+            }
+        );
+        for seq in 0..4u64 {
+            assert_eq!(sched.size(seq), SIZE);
+        }
+        assert_eq!(sched.next_ns(), 20_000_000);
         // The receive buffer is sized from `max_size()`: it must match the
         // actual packet size
         assert_eq!(model.max_size(), SIZE);
