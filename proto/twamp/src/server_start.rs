@@ -48,6 +48,13 @@ impl FrameReader for ServerStart {
         // A local cursor over the slice, so the `Buf` read
         // methods below can advance without touching the caller's data
         let mut s = s;
+        // Guard against a truncated control frame: the fixed-width fields
+        // below are read unconditionally, so a buffer shorter than the
+        // frame would panic the task via `Buf::get_*` instead of surfacing
+        // as a parse error
+        if s.len() < ServerStart::min_size() {
+            return Err(AgentError::FrameError("truncated frame".into()));
+        }
         // MBZ, 15 octets
         s.advance(15);
         // Accept, 1 octet
@@ -149,5 +156,14 @@ mod tests {
         let res = msg.write_bytes(&mut buf);
         assert!(res.is_ok());
         assert_eq!(buf.split(), BytesMut::from(SERVER_START));
+    }
+
+    #[test]
+    fn test_server_start_parse_truncated() {
+        // A buffer shorter than the fixed-width header must surface as a
+        // parse error, not panic the task via `Buf::get_*`
+        for len in 0..ServerStart::min_size() {
+            assert!(ServerStart::parse(&SERVER_START[..len]).is_err());
+        }
     }
 }

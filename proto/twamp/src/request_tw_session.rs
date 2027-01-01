@@ -107,6 +107,13 @@ impl FrameReader for RequestTwSession {
         // A local cursor over the slice, so the `Buf` read
         // methods below can advance without touching the caller's data
         let mut s = s;
+        // Guard against a truncated control frame: the fixed-width fields
+        // below are read unconditionally, so a buffer shorter than the
+        // frame would panic the task via `Buf::get_*` instead of surfacing
+        // as a parse error
+        if s.len() < RequestTwSession::min_size() {
+            return Err(AgentError::FrameError("truncated frame".into()));
+        }
         // Command, 1 octet
         let cmd = s.get_u8();
         if cmd != CMD_REQUEST_TW_SESSION {
@@ -344,5 +351,14 @@ mod tests {
         let res = msg.write_bytes(&mut buf);
         assert!(res.is_ok());
         assert_eq!(buf.split(), BytesMut::from(REQUEST_TW_SESSION1));
+    }
+
+    #[test]
+    fn test_request_tw_session_parse_truncated() {
+        // A buffer shorter than the fixed-width header must surface as a
+        // parse error, not panic the task via `Buf::get_*`
+        for len in 0..RequestTwSession::min_size() {
+            assert!(RequestTwSession::parse(&REQUEST_TW_SESSION1[..len]).is_err());
+        }
     }
 }
