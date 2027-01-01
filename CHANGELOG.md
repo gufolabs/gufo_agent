@@ -12,6 +12,11 @@ To see unreleased changes, please see the
 
 ### Added:
 
+* `twamp_sender` reports `twamp_clock_offset_ns` and `twamp_clock_error_ns`: the estimated wall-clock offset between the sender and the reflector hosts (from the four session timestamps, taken at the minimum round-trip) and its error bound, which flags sessions where one of the hosts has a badly synchronized or broken clock
+
+### Fixed:
+
+* `twamp_sender` no longer misparses the first response of a session: the receive buffer was pre-filled with zeros (length > 0), so the first datagram was parsed from a zeroed region, injecting one bogus ~4·10¹⁸ ns sample into the inbound/outbound/round-trip delay statistics of every session
 * `twamp_sender` and `twamp_reflector` accept optional `rcvbuf`/`sndbuf` settings (bytes) to raise `SO_RCVBUF`/`SO_SNDBUF` on the test data UDP sockets, lifting the loopback loss-free ceiling from ~40 kpps to over 750 kpps
 * Initial release
 

@@ -9,7 +9,7 @@ mod pkt;
 use crate::pkt::{PacketModel, TrafficModel};
 use async_trait::async_trait;
 use bytes::Bytes;
-use common::{AgentError, Collectable, Measure, Timing, counter, gauge, gauge_f};
+use common::{AgentError, Collectable, Measure, Timing, counter, gauge, gauge_f, gauge_i};
 use connection::Connection;
 use frame::FrameReader;
 use serde::Deserialize;
@@ -105,6 +105,15 @@ gauge!(
     "Jitter of the round-trip delay in nanoseconds"
 );
 gauge!(twamp_rt_loss, "Packet loss in both directions");
+// Clock sync (reflector host relative to the sender host)
+gauge_i!(
+    twamp_clock_offset,
+    "Estimated clock offset of the reflector relative to the sender host in nanoseconds (positive: reflector ahead)"
+);
+gauge!(
+    twamp_clock_error,
+    "Bound on the clock offset estimation error in nanoseconds (half of the round-trip spread over the session)"
+);
 
 // Instantiate collector from given config
 impl TryFrom<Config> for Collector {
@@ -515,13 +524,20 @@ impl TestSession {
         // let mut out_max_hops = 0u8;
         // Octets
         let mut in_octets = 0u64;
+        // Clock offset tracking: the best estimate is taken at the minimum
+        // observed round-trip (path asymmetry is smallest there). Raw NTP
+        // 32.32 fixed-point values; i128, because the 64-bit timestamps do
+        // not fit i64 and a broken remote clock must not wrap the math
+        let mut min_rt_raw = i128::MAX;
+        let mut max_rt_raw = 0i128;
+        let mut offset_raw = 0i128;
         //
         // A plain Vec keeps the whole capacity available after each
         // `clear()`: unlike `BytesMut`, it has no consumed-start cursor, so
         // the receive window never shrinks and datagrams are never
         // truncated by the kernel. Sized exactly for the largest response
         // the reflector can send back
-        let mut buf: Vec<u8> = vec![0u8; max_response_size];
+        let mut buf: Vec<u8> = Vec::with_capacity(max_response_size);
         let t0 = Instant::now();
         let anchor = NtpTimeAnchor::new();
         'main: for count in 0..n_packets {
@@ -604,6 +620,22 @@ impl TestSession {
             // can make the last value under-report)
             in_loss = in_loss.max(resp.seq.saturating_sub(count as u32) as u64);
             out_loss = out_loss.max(resp.sender_seq.saturating_sub(resp.seq) as u64);
+            // Clock offset of the reflector relative to this host, from the
+            // four session timestamps: t1 = sender transmit, t2 = reflector
+            // receive, t3 = reflector transmit, t4 = local receive
+            let (rt_raw, off_raw) = clock_offset_raw(
+                u64::from(resp.sender_timestamp),
+                u64::from(resp.recv_timestamp),
+                u64::from(resp.timestamp),
+                u64::from(ts),
+            );
+            if rt_raw > 0 {
+                if rt_raw < min_rt_raw {
+                    min_rt_raw = rt_raw;
+                    offset_raw = off_raw;
+                }
+                max_rt_raw = max_rt_raw.max(rt_raw);
+            }
             // let out_hops = 255 - resp.sender_ttl;
             // if out_hops > out_max_hops {
             //     out_max_hops = out_hops
@@ -631,9 +663,19 @@ impl TestSession {
         in_timing.done();
         out_timing.done();
         let rt_loss = n_packets - pkt_received;
+        // Clock offset in nanoseconds, and its error bound: half of the
+        // round-trip spread observed over the session
+        let clock_offset_ns = ntp_raw_to_ns(offset_raw);
+        let clock_error_ns = if min_rt_raw != i128::MAX {
+            ((ntp_raw_to_ns(max_rt_raw) - ntp_raw_to_ns(min_rt_raw)) / 2).unsigned_abs()
+        } else {
+            0u64
+        };
         Ok(ReceiverStats {
             time_ns,
             pkt_received,
+            clock_offset_ns,
+            clock_error_ns,
             rt_timing,
             in_timing,
             out_timing,
@@ -754,6 +796,9 @@ impl TestSession {
             twamp_rt_avg_delay(r_stats.rt_timing.avg_ns),
             twamp_rt_jitter(r_stats.rt_timing.jitter_ns),
             twamp_rt_loss(r_stats.rt_loss),
+            // Clock sync
+            twamp_clock_offset(r_stats.clock_offset_ns),
+            twamp_clock_error(r_stats.clock_error_ns),
         ];
         // Apply MOS if available
         if let Some(emodel) = self.model.get_emodel() {
@@ -783,6 +828,11 @@ struct SenderStats {
 struct ReceiverStats {
     time_ns: u64,
     pkt_received: u64,
+    // Clock offset of the reflector relative to the local (sender) host,
+    // estimated at the minimum observed round-trip, in nanoseconds (signed)
+    clock_offset_ns: i64,
+    // Bound on the offset estimation error, in nanoseconds
+    clock_error_ns: u64,
     // Roundtrip/Input/Output timings
     rt_timing: Timing,
     in_timing: Timing,
@@ -831,4 +881,110 @@ fn default_862() -> u16 {
 
 fn default_be() -> String {
     "be".into()
+}
+
+/// Estimate the clock offset of the reflector relative to the local host
+/// from the four session timestamps (raw NTP 32.32 fixed-point, u64):
+/// t1 = sender transmit, t2 = reflector receive, t3 = reflector transmit,
+/// t4 = local receive. With the true offset `d` (reflector minus sender) and
+/// one-way delays `out`/`in`: `(t2 - t1) = out + d` and `(t4 - t3) = in - d`,
+/// so `d = ((t2 - t1) - (t4 - t3) - (out - in)) / 2`; the path asymmetry
+/// `(out - in)` is unknown, so the estimate is exact only when the path is
+/// symmetric, which is best approximated at the minimum round-trip. Returns
+/// the round-trip and the offset estimate, both in raw NTP fixed-point
+/// (signed, so a broken remote clock cannot wrap the result)
+fn clock_offset_raw(t1: u64, t2: u64, t3: u64, t4: u64) -> (i128, i128) {
+    let t1 = i128::from(t1);
+    let t2 = i128::from(t2);
+    let t3 = i128::from(t3);
+    let t4 = i128::from(t4);
+    let rtt = (t4 - t1) - (t3 - t2);
+    let offset = ((t2 - t1) - (t4 - t3)) / 2;
+    (rtt, offset)
+}
+
+/// Convert a signed NTP 32.32 fixed-point value to nanoseconds (clamped to
+/// the i64 range)
+fn ntp_raw_to_ns(raw: i128) -> i64 {
+    let neg = raw < 0;
+    let m = raw.unsigned_abs();
+    let secs = m >> 32;
+    let frac = m & 0xffffffff;
+    let ns = secs * 1_000_000_000 + ((frac * 1_000_000_000 + 2_147_483_648) >> 32);
+    let clamped = ns.min(i64::MAX as u128) as i64;
+    if neg { -clamped } else { clamped }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{clock_offset_raw, ntp_raw_to_ns};
+
+    const NS: i64 = 1_000_000_000;
+    const FRAC: i128 = 1 << 32;
+
+    fn ntp(secs: u64, nanos: u64) -> u64 {
+        (secs << 32) + (nanos * (FRAC as u64) / (NS as u64))
+    }
+
+    #[test]
+    fn test_ntp_raw_to_ns() {
+        assert_eq!(ntp_raw_to_ns(0), 0);
+        assert_eq!(ntp_raw_to_ns(FRAC), NS); // 1 second
+        assert_eq!(ntp_raw_to_ns(FRAC / 2), NS / 2); // 0.5 second
+        assert_eq!(ntp_raw_to_ns(FRAC + FRAC / 2), NS + NS / 2);
+        assert_eq!(ntp_raw_to_ns(-FRAC), -NS);
+        assert_eq!(ntp_raw_to_ns(-FRAC / 2), -NS / 2);
+    }
+
+    #[test]
+    fn test_clock_offset_symmetric_path() {
+        // Reflector 1 ms ahead of the sender, symmetric 100 us path, no
+        // reflector dwell time: t1 = 0, t2 = 100 us + 1 ms, t3 = t2,
+        // t4 = 200 us
+        let t1 = ntp(0, 0);
+        let t2 = ntp(0, 1_100_000);
+        let t3 = t2;
+        let t4 = ntp(0, 200_000);
+        let (rtt, offset) = clock_offset_raw(t1, t2, t3, t4);
+        assert_eq!(ntp_raw_to_ns(rtt), 200_000);
+        assert_eq!(ntp_raw_to_ns(offset), 1_000_000);
+    }
+
+    #[test]
+    fn test_clock_offset_asymmetric_path() {
+        // Same offset, but out = 100 us, in = 300 us: the estimate absorbs
+        // half of the asymmetry, (out - in) / 2 = -100 us
+        let t1 = ntp(0, 0);
+        let t2 = ntp(0, 1_100_000);
+        let t3 = t2;
+        let t4 = ntp(0, 400_000);
+        let (rtt, offset) = clock_offset_raw(t1, t2, t3, t4);
+        assert_eq!(ntp_raw_to_ns(rtt), 400_000);
+        assert_eq!(ntp_raw_to_ns(offset), 900_000);
+    }
+
+    #[test]
+    fn test_clock_offset_reflector_behind() {
+        // Reflector 500 us behind, symmetric 1 ms path
+        let t1 = ntp(0, 0);
+        let t2 = ntp(0, 500_000);
+        let t3 = t2;
+        let t4 = ntp(0, 2_000_000);
+        let (rtt, offset) = clock_offset_raw(t1, t2, t3, t4);
+        assert_eq!(ntp_raw_to_ns(rtt), 2_000_000);
+        assert_eq!(ntp_raw_to_ns(offset), -500_000);
+    }
+
+    #[test]
+    fn test_clock_offset_broken_remote_clock_no_wrap() {
+        // Reflector clock 24 s behind, out = 0, in = 200 us: the raw
+        // differences are large and partly negative; the i128 math must not
+        // wrap. offset = d + (out - in) / 2 = -24 s - 100 us
+        let t1 = ntp(4_000_000_000, 0);
+        let t2 = ntp(3_999_999_976, 0);
+        let t3 = t2;
+        let t4 = ntp(4_000_000_000, 200_000);
+        let (_rtt, offset) = clock_offset_raw(t1, t2, t3, t4);
+        assert_eq!(ntp_raw_to_ns(offset), -24_000_100_000);
+    }
 }
