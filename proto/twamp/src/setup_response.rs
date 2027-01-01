@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------
 // TWAMP Setup-Response
 // ---------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
@@ -48,7 +48,10 @@ impl FrameReader for SetupResponse {
     fn min_size() -> usize {
         164
     }
-    fn parse(s: &mut BytesMut) -> Result<Self, AgentError> {
+    fn parse(s: &[u8]) -> Result<Self, AgentError> {
+        // A local cursor over the slice, so the `Buf` read
+        // methods below can advance without touching the caller's data
+        let mut s = s;
         // Mode, 4 octets
         let mode = s.get_u32();
         // Key ID, 80 octets
@@ -157,9 +160,9 @@ mod tests {
 
     #[test]
     fn test_setup_response_parse() {
-        let mut buf = BytesMut::from(SETUP_RESPONSE1);
+        let data = Vec::from(SETUP_RESPONSE1);
         let expected = get_setup_response();
-        let res = SetupResponse::parse(&mut buf);
+        let res = SetupResponse::parse(&data[..]);
         assert!(res.is_ok());
         assert_eq!(res.unwrap(), expected);
     }

@@ -8,7 +8,7 @@ mod pkt;
 
 use crate::pkt::{GetPacket, PacketModel};
 use async_trait::async_trait;
-use bytes::{Bytes, BytesMut};
+use bytes::Bytes;
 use common::{AgentError, Collectable, Measure, Timing, counter, gauge, gauge_f};
 use connection::Connection;
 use frame::FrameReader;
@@ -480,7 +480,11 @@ impl TestSession {
         // Octets
         let mut in_octets = 0u64;
         //
-        let mut buf = BytesMut::with_capacity(16384);
+        // A plain Vec keeps the whole capacity available after each
+        // `clear()`: unlike `BytesMut`, it has no consumed-start cursor, so
+        // the receive window never shrinks and datagrams are never
+        // truncated by the kernel
+        let mut buf: Vec<u8> = vec![0u8; 16384];
         let t0 = Instant::now();
         let anchor = NtpTimeAnchor::new();
         'main: for count in 0..n_packets {
@@ -517,10 +521,14 @@ impl TestSession {
                 }
             }
             // Parse request
-            let resp = match TestResponse::parse(&mut buf) {
+            let resp = match TestResponse::parse(&buf[..n as usize]) {
                 Ok(r) => r,
                 // Flood models may lead to broken frames
                 Err(_) => {
+                    // Clear the stale datagram: `try_recv_buf` appends behind
+                    // the current length, so the next read would keep parsing
+                    // a prefix of the corrupt frame
+                    buf.clear();
                     cold_path();
                     continue;
                 }

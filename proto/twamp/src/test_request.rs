@@ -44,7 +44,10 @@ impl FrameReader for TestRequest {
     fn min_size() -> usize {
         14
     }
-    fn parse(s: &mut BytesMut) -> Result<TestRequest, AgentError> {
+    fn parse(s: &[u8]) -> Result<TestRequest, AgentError> {
+        // A local cursor over the slice, so the `Buf` read
+        // methods below can advance without touching the caller's data
+        let mut s = s;
         let pad_to = s.len();
         // Guard against a truncated datagram: the fixed-width fields below are
         // read unconditionally, so a buffer shorter than the frame panics the
@@ -124,7 +127,7 @@ impl TestRequest {
 #[cfg(test)]
 mod tests {
     use super::TestRequest;
-    use bytes::{Buf, BytesMut};
+    use bytes::BytesMut;
     use common::AgentError;
     use frame::{FrameReader, FrameWriter};
 
@@ -151,10 +154,9 @@ mod tests {
 
     #[test]
     fn test_test_request_parse() {
-        let mut buf = BytesMut::from(TEST_REQUEST);
+        let data = Vec::from(TEST_REQUEST);
         let expected = get_test_request();
-        let res = TestRequest::parse(&mut buf);
-        assert_eq!(buf.remaining(), 0);
+        let res = TestRequest::parse(&data[..]);
         assert!(res.is_ok());
         assert_eq!(res.unwrap(), expected);
     }
@@ -164,9 +166,9 @@ mod tests {
         // A datagram shorter than the fixed-width header must surface as a
         // parse error, not panic the task via `Buf::get_*`
         for len in 0..TestRequest::min_size() {
-            let mut buf = BytesMut::from(&TEST_REQUEST[..len]);
+            let data = Vec::from(&TEST_REQUEST[..len]);
             assert!(matches!(
-                TestRequest::parse(&mut buf),
+                TestRequest::parse(&data[..]),
                 Err(AgentError::FrameError(_))
             ));
         }

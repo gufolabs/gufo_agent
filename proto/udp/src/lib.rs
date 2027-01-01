@@ -15,6 +15,10 @@ use tokio::net::{ToSocketAddrs, UdpSocket};
 pub struct UdpConnection {
     socket: UdpSocket,
     buffer: BytesMut,
+    // A plain Vec keeps the whole capacity available after each `clear()`:
+    // unlike `BytesMut`, it has no consumed-start cursor, so the receive
+    // window never shrinks and datagrams are never truncated by the kernel
+    in_buffer: Vec<u8>,
 }
 
 const UDP_BUFF_CAPACITY: usize = 16384;
@@ -25,6 +29,7 @@ impl UdpConnection {
         Ok(UdpConnection {
             socket,
             buffer: BytesMut::with_capacity(UDP_BUFF_CAPACITY),
+            in_buffer: vec![0u8; UDP_BUFF_CAPACITY],
         })
     }
     pub fn local_port(&self) -> Result<u16, AgentError> {
@@ -48,11 +53,11 @@ impl UdpConnection {
         Ok(addr)
     }
     pub async fn recv<T: FrameReader>(&mut self) -> AgentResult<T> {
-        self.buffer.clear();
+        self.in_buffer.clear();
         loop {
             self.socket.readable().await?;
-            match self.socket.try_recv_buf(&mut self.buffer) {
-                Ok(_) => return T::parse(&mut self.buffer),
+            match self.socket.try_recv_buf(&mut self.in_buffer) {
+                Ok(len) => return T::parse(&self.in_buffer[..len]),
                 Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                     continue;
                 }
@@ -66,18 +71,18 @@ impl UdpConnection {
     /// `Err` with the `WouldBlock` kind means no datagram is available yet;
     /// any other `Err` is a network or parse error.
     pub fn try_recv<T: FrameReader>(&mut self) -> std::io::Result<T> {
-        self.buffer.clear();
-        self.socket.try_recv_buf(&mut self.buffer)?;
-        T::parse(&mut self.buffer)
+        self.in_buffer.clear();
+        let len = self.socket.try_recv_buf(&mut self.in_buffer)?;
+        T::parse(&self.in_buffer[..len])
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))
     }
     pub async fn recv_from<T: FrameReader>(&mut self) -> Result<(T, SocketAddr), AgentError> {
-        self.buffer.clear();
+        self.in_buffer.clear();
         loop {
             self.socket.readable().await?;
-            match self.socket.try_recv_buf_from(&mut self.buffer) {
-                Ok((_, addr)) => {
-                    let r = T::parse(&mut self.buffer)?;
+            match self.socket.try_recv_buf_from(&mut self.in_buffer) {
+                Ok((len, addr)) => {
+                    let r = T::parse(&self.in_buffer[..len])?;
                     return Ok((r, addr));
                 }
                 Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {

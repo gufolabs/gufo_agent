@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------
 // Connection
 // ---------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
@@ -17,7 +17,7 @@ use tokio::{
 #[derive(Debug)]
 pub struct Connection {
     stream: TcpStream,
-    in_buffer: BytesMut,
+    in_buffer: Vec<u8>,
     out_buffer: BytesMut,
 }
 
@@ -26,7 +26,7 @@ impl Connection {
         if stream.set_nodelay(true).is_err() {}
         Connection {
             stream,
-            in_buffer: BytesMut::with_capacity(4096),
+            in_buffer: vec![0u8; 4096],
             out_buffer: BytesMut::with_capacity(4096),
         }
     }
@@ -35,10 +35,11 @@ impl Connection {
         loop {
             // Parse frame, if complete
             if T::is_complete(&self.in_buffer) {
-                return match T::parse(&mut self.in_buffer) {
-                    Ok(frame) => Ok(frame),
-                    Err(e) => Err(e),
-                };
+                let frame = T::parse(&self.in_buffer[..T::min_size()])?;
+                // The frame is fixed-size; drop the consumed bytes so the
+                // next read starts fresh
+                self.in_buffer.drain(..T::min_size());
+                return Ok(frame);
             }
             // Read additional data
             if 0 == self.stream.read_buf(&mut self.in_buffer).await? {

@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------
 // FrameReader and FrameWriter traits
 // ---------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
@@ -12,11 +12,14 @@ pub trait FrameReader: Sized {
     /// Minimal size of frame
     fn min_size() -> usize;
     /// Check input buffer has complete frame
-    fn is_complete(buffer: &BytesMut) -> bool {
+    fn is_complete(buffer: &[u8]) -> bool {
         buffer.len() >= Self::min_size()
     }
-    /// Read and parse full frame from buffer
-    fn parse(s: &mut BytesMut) -> Result<Self, AgentError>;
+    /// Read and parse full frame from the beginning of the buffer.
+    /// Parsing is a pure read: the buffer is not consumed, and it is
+    /// the caller's responsibility to advance or clear it after a
+    /// successful parse
+    fn parse(s: &[u8]) -> Result<Self, AgentError>;
 }
 
 pub trait FrameWriter {

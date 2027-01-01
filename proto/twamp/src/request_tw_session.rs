@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------
 // TWAMP Request-TW-Session
 // ---------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
@@ -103,7 +103,10 @@ impl FrameReader for RequestTwSession {
     fn min_size() -> usize {
         112
     }
-    fn parse(s: &mut BytesMut) -> Result<RequestTwSession, AgentError> {
+    fn parse(s: &[u8]) -> Result<RequestTwSession, AgentError> {
+        // A local cursor over the slice, so the `Buf` read
+        // methods below can advance without touching the caller's data
+        let mut s = s;
         // Command, 1 octet
         let cmd = s.get_u8();
         if cmd != CMD_REQUEST_TW_SESSION {
@@ -268,7 +271,7 @@ impl FrameWriter for RequestTwSession {
 #[cfg(test)]
 mod tests {
     use super::{IpVn, RequestTwSession};
-    use bytes::{Buf, BytesMut};
+    use bytes::BytesMut;
     use frame::{FrameReader, FrameWriter};
     use std::net::{IpAddr, Ipv4Addr};
 
@@ -321,10 +324,9 @@ mod tests {
 
     #[test]
     fn test_request_tw_session_parse() {
-        let mut buf = BytesMut::from(REQUEST_TW_SESSION1);
+        let data = Vec::from(REQUEST_TW_SESSION1);
         let expected = get_request_tw_session();
-        let res = RequestTwSession::parse(&mut buf);
-        assert_eq!(buf.remaining(), 0);
+        let res = RequestTwSession::parse(&data[..]);
         assert!(res.is_ok());
         assert_eq!(res.unwrap(), expected);
     }
