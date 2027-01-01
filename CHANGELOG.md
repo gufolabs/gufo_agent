@@ -12,6 +12,7 @@ To see unreleased changes, please see the
 
 ### Added:
 
+* `twamp_sender` and `twamp_reflector` accept optional `rcvbuf`/`sndbuf` settings (bytes) to raise `SO_RCVBUF`/`SO_SNDBUF` on the test data UDP sockets, lifting the loopback loss-free ceiling from ~40 kpps to over 750 kpps
 * Initial release
 
 ### Changed:

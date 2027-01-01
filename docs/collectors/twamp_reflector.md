@@ -15,6 +15,8 @@ The collector-specifig configuration is:
 | --------- | ------- | --------- | ----------------------------------- |
 | `listen`  | String  | `0.0.0.0` | Address to bind the control channel |
 | `port`    | Integer | `862`     | Port for the control channel        |
+| `rcvbuf`  | Integer |           | Optional receive socket buffer size (bytes) for the reflector data UDP socket (`SO_RCVBUF`) |
+| `sndbuf`  | Integer |           | Optional send socket buffer size (bytes) for the reflector data UDP socket (`SO_SNDBUF`)    |
 
 Config example:
 

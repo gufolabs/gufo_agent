@@ -17,6 +17,7 @@ serde_yaml = "0.9"
 tokio = {version = "=1.55.1"}
 tos = {path = "../../proto/tos"}
 twamp = {path = "../../proto/twamp"}
+udp = {path = "../../proto/udp"}
 
 [lints]
 workspace = true

@@ -1,7 +1,7 @@
 // --------------------------------------------------------------------
 // Gufo Agent: twamp_sender collector implementation
 // --------------------------------------------------------------------
-// Copyright (C) 2021-2026, Gufo Labs
+// Copyright (C) 2021-2027, Gufo Labs
 // --------------------------------------------------------------------
 
 mod pkt;
@@ -40,6 +40,10 @@ pub struct Config {
     pub dscp: String,
     pub n_packets: u64,
     pub model: String,
+    #[serde(default)]
+    pub rcvbuf: Option<usize>,
+    #[serde(default)]
+    pub sndbuf: Option<usize>,
     #[serde(flatten)]
     pub model_config: serde_yaml::Value,
 }
@@ -52,6 +56,8 @@ pub struct Collector {
     tos: u8,
     n_packets: u64,
     model: PacketModel,
+    rcvbuf: Option<usize>,
+    sndbuf: Option<usize>,
 }
 
 // Generated metrics
@@ -105,6 +111,8 @@ impl TryFrom<Config> for Collector {
     type Error = AgentError;
 
     fn try_from(value: Config) -> Result<Self, Self::Error> {
+        let rcvbuf = value.rcvbuf;
+        let sndbuf = value.sndbuf;
         Ok(Self {
             server: value.reflector.clone(),
             port: value.port,
@@ -114,6 +122,8 @@ impl TryFrom<Config> for Collector {
             tos: dscp_to_tos(value.dscp.to_lowercase())
                 .ok_or_else(|| AgentError::ConfigurationError("invalid dscp".into()))?,
             model: PacketModel::try_from(value)?,
+            rcvbuf,
+            sndbuf,
         })
     }
 }
@@ -133,6 +143,7 @@ impl Collectable for Collector {
             .with_reflector_addr(self.server.clone())
             .with_req_reflector_port(self.reflector_port)
             .with_n_packets(self.n_packets)
+            .with_buffers(self.rcvbuf, self.sndbuf)
             .run()
             .await
     }
@@ -147,6 +158,8 @@ pub(crate) struct TestSession {
     req_reflector_port: u16,
     n_packets: u64,
     model: PacketModel,
+    rcvbuf: Option<usize>,
+    sndbuf: Option<usize>,
     socket: Option<Arc<UdpSocket>>,
 }
 
@@ -161,6 +174,8 @@ impl TestSession {
             req_reflector_port: 0,
             n_packets: 0,
             model,
+            rcvbuf: None,
+            sndbuf: None,
             socket: None,
         }
     }
@@ -178,6 +193,11 @@ impl TestSession {
     }
     pub fn with_n_packets(&mut self, n_packets: u64) -> &mut Self {
         self.n_packets = n_packets;
+        self
+    }
+    pub fn with_buffers(&mut self, rcvbuf: Option<usize>, sndbuf: Option<usize>) -> &mut Self {
+        self.rcvbuf = rcvbuf;
+        self.sndbuf = sndbuf;
         self
     }
     pub fn set_reflector_port(&mut self, port: u16) {
@@ -242,8 +262,8 @@ impl TestSession {
     }
     async fn open_test_socket(&mut self) -> Result<(), AgentError> {
         log::debug!("[{}] Opening test socket", self.id);
-        // Create Socket
-        let socket = UdpSocket::bind("0.0.0.0:0").await?;
+        // Create Socket, honoring the optional SO_RCVBUF/SO_SNDBUF overrides
+        let socket = udp::bind_udp_socket("0.0.0.0:0", self.rcvbuf, self.sndbuf)?;
         // Test request TTL must be set to 255
         socket.set_ttl(255)?;
         // @todo: Set IP_TOS. No public tokio/mio API yet :(

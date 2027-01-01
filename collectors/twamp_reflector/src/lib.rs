@@ -1,7 +1,7 @@
 // --------------------------------------------------------------------
 // Gufo Agent: twamp_reflector collector implementation
 // --------------------------------------------------------------------
-// Copyright (C) 2021-2026, Gufo Labs
+// Copyright (C) 2021-2027, Gufo Labs
 // --------------------------------------------------------------------
 
 use async_trait::async_trait;
@@ -34,12 +34,18 @@ pub struct Config {
     pub listen: String,
     #[serde(default = "default_862")]
     pub port: u16,
+    #[serde(default)]
+    pub rcvbuf: Option<usize>,
+    #[serde(default)]
+    pub sndbuf: Option<usize>,
 }
 
 // Collector structure
 pub struct Collector {
     listen: String,
     port: u16,
+    rcvbuf: Option<usize>,
+    sndbuf: Option<usize>,
     listen_handle: Option<JoinHandle<()>>,
     stats: Arc<RwLock<CollectorStats>>,
 }
@@ -75,6 +81,8 @@ impl TryFrom<Config> for Collector {
         Ok(Self {
             listen: value.listen,
             port: value.port,
+            rcvbuf: value.rcvbuf,
+            sndbuf: value.sndbuf,
             listen_handle: None,
             stats: Arc::new(RwLock::new(CollectorStats::default())),
         })
@@ -107,6 +115,9 @@ impl Collectable for Collector {
 
 impl Collector {
     async fn listen(&self) -> Result<JoinHandle<()>, AgentError> {
+        // Copy the buffer settings so the spawned tasks don't borrow `self`
+        let rcvbuf = self.rcvbuf;
+        let sndbuf = self.sndbuf;
         // Metrics channel
         let (tx, mut rx) = mpsc::channel::<SessionStats>(100);
         // Start metrics feeder
@@ -136,7 +147,7 @@ impl Collector {
                         let session_tx = tx.clone();
                         // Span client session
                         tokio::spawn(async move {
-                            let mut session = ClientSession::new_from(stream, addr);
+                            let mut session = ClientSession::new_from(stream, addr, rcvbuf, sndbuf);
                             let stats = session.run().await;
                             if let Err(e) = session_tx.send(stats).await {
                                 log::error!("Cannot send stats: {}", e);
@@ -158,6 +169,8 @@ struct ClientSession {
     connection: Connection,
     addr: SocketAddr,
     dscp: u8,
+    rcvbuf: Option<usize>,
+    sndbuf: Option<usize>,
     reflector_port: Option<u16>,
     reflector_handle: Option<JoinHandle<SessionStats>>,
 }
@@ -169,11 +182,18 @@ struct SessionStats {
 }
 
 impl ClientSession {
-    fn new_from(stream: TcpStream, addr: SocketAddr) -> ClientSession {
+    fn new_from(
+        stream: TcpStream,
+        addr: SocketAddr,
+        rcvbuf: Option<usize>,
+        sndbuf: Option<usize>,
+    ) -> ClientSession {
         ClientSession {
             connection: Connection::new(stream),
             addr,
             dscp: 0,
+            rcvbuf,
+            sndbuf,
             reflector_port: None,
             reflector_handle: None,
         }
@@ -299,9 +319,11 @@ impl ClientSession {
     }
     async fn start_reflector(&mut self) -> Result<(), AgentError> {
         let (tx, rx) = oneshot::channel();
+        let rcvbuf = self.rcvbuf;
+        let sndbuf = self.sndbuf;
         self.reflector_handle = Some(tokio::spawn(async move {
             let mut stats = SessionStats::default();
-            if let Err(e) = ClientSession::reflect(tx, &mut stats).await {
+            if let Err(e) = ClientSession::reflect(tx, &mut stats, rcvbuf, sndbuf).await {
                 log::error!(" Reflector error: {:?}", e);
             }
             stats
@@ -318,12 +340,14 @@ impl ClientSession {
     async fn reflect(
         port_channel: oneshot::Sender<u16>,
         stats: &mut SessionStats,
+        rcvbuf: Option<usize>,
+        sndbuf: Option<usize>,
     ) -> Result<(), AgentError> {
         log::debug!("Creating reflector");
         // Timeout
         let recv_timeout = Duration::from_nanos(3_000_000_000);
-        // Reflector socket
-        let mut socket = UdpConnection::bind("0.0.0.0:0").await?;
+        // Reflector socket, honoring the optional SO_RCVBUF/SO_SNDBUF overrides
+        let mut socket = UdpConnection::bind_with_buffers("0.0.0.0:0", rcvbuf, sndbuf).await?;
         // Reflector TTL must be set to 255
         socket.set_ttl(255)?;
         // Send back allocated port to session
