@@ -170,6 +170,9 @@ Config example:
 | `twamp_rt_avg_delay_ns`  | Gauge | Average round-trip delay in nanoseconds       |
 | `twamp_rt_jitter_ns`     | Gauge | Jitter of the round-trip delay in nanoseconds |
 | `twamp_rt_loss`          | Gauge | Packet loss in both directions                |
+| **Clock sync**           |       |                                               |
+| `twamp_clock_offset_ns`  | Gauge | Estimated clock offset of the reflector relative to the sender host in nanoseconds (positive: reflector ahead) |
+| `twamp_clock_error_ns`   | Gauge | Bound on the clock offset estimation error in nanoseconds (half of the round-trip spread over the session) |
 
 ## Labels
 
@@ -180,6 +183,23 @@ via `labels` option.
 
 Gufo Agent automatically calculates the Mean-Opinion Score (MOS) for VoIP packet models.
 MOS calculated according to ITU-T G.107 recommendations using default conditions.
+
+## Clock Offset
+
+The inbound and outbound delay split is computed from timestamps taken on two
+different hosts, so it is contaminated by the wall-clock offset between the
+sender and the reflector (the round-trip delay and the MOS are not affected:
+they use single-host timestamp differences only). To make the split
+interpretable, the collector estimates the offset between the hosts from the
+four session timestamps —
+`offset = ((t2 - t1) - (t4 - t3)) / 2`, where `t1`/`t4` are stamped on the
+sender host and `t2`/`t3` on the reflector — and reports the estimate taken at
+the minimum observed round-trip (where path asymmetry is smallest) as
+`twamp_clock_offset_ns`. Its error bound, `twamp_clock_error_ns`, is half of
+the round-trip spread over the session; a large `offset` relative to its error
+means one of the two hosts has a badly synchronized (or broken) clock, and the
+inbound/outbound delay values for that session are not meaningful until the
+offset is compensated.
 
 MOS calculated for both directions:
 
