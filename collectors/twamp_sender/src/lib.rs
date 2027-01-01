@@ -6,7 +6,7 @@
 
 mod pkt;
 
-use crate::pkt::{GetPacket, PacketModel};
+use crate::pkt::{PacketModel, TrafficModel};
 use async_trait::async_trait;
 use bytes::Bytes;
 use common::{AgentError, Collectable, Measure, Timing, counter, gauge, gauge_f};
@@ -442,19 +442,21 @@ impl TestSession {
         // (minimum frame, zero-filled), then grown on demand up to the largest
         // packet of the model; smaller packets use a prefix slice
         let mut tpl = TestRequest::template(TestRequest::min_size());
+        // Precomputed size/pacing schedule: one dispatch per session instead
+        // of one `get_packet` virtual call and `Packet` construction per packet
+        let sched = model.schedule();
         loop {
-            let pkt = model.get_packet(seq);
+            let raw_size = sched.size(seq);
             // Clamp to the minimum frame size, matching the pre-template
             // behavior for oversized network overhead (e.g. G.729 over IPv6)
-            let size = pkt
-                .size
+            let size = raw_size
                 .saturating_sub(udp_overhead)
                 .max(TestRequest::min_size());
             if size > tpl.len() {
                 tpl.resize(size, 0);
             }
             // Patch the mutable header fields, the padding stays zeroed
-            TestRequest::patch(&mut tpl[..size], pkt.seq as u32, anchor.now(), 0);
+            TestRequest::patch(&mut tpl[..size], seq as u32, anchor.now(), 0);
             //
             if let Err(e) = socket.send(&tpl[..size]).await {
                 cold_path();
@@ -468,14 +470,15 @@ impl TestSession {
                 break;
             }
             //
-            if pkt.next_ns == 0 {
+            let next_ns = sched.next_ns();
+            if next_ns == 0 {
                 continue; // Flood mode
             }
             // Advance the absolute deadline and wait for the next packet time.
             // The deadline is absolute, so coarse timer-wakeup error does not
             // accumulate into pacing drift; sleeping (rather than busy-waiting)
             // keeps the runtime worker free for the rest of the agent.
-            deadline += Duration::from_nanos(pkt.next_ns);
+            deadline += Duration::from_nanos(next_ns);
             tokio::time::sleep_until(deadline).await;
         }
         Ok(SenderStats {

@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------
 // Constant bitrate Packet Model
 // ---------------------------------------------------------------------
-// Copyright (C) 2021-2026, Gufo Labs
+// Copyright (C) 2021-2027, Gufo Labs
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
-use super::{GetPacket, NS, Packet};
+use super::{NS, PacketSchedule, TrafficModel};
 use common::AgentError;
 use serde::Deserialize;
 use std::hash::Hash;
@@ -35,12 +35,11 @@ impl TryFrom<serde_yaml::Value> for CbrModel {
     }
 }
 
-impl GetPacket for CbrModel {
-    fn get_packet(&self, seq: u64) -> Packet {
-        Packet {
-            seq,
-            size: self.size,
+impl TrafficModel for CbrModel {
+    fn schedule(&self) -> PacketSchedule {
+        PacketSchedule::Uniform {
             next_ns: self.next_ns,
+            size: self.size,
         }
     }
     fn max_size(&self) -> usize {
@@ -52,7 +51,7 @@ impl GetPacket for CbrModel {
 mod tests {
     use super::*;
     use crate::Config;
-    use crate::pkt::{GetPacket, PacketModel};
+    use crate::pkt::{PacketModel, PacketSchedule};
 
     #[test]
     fn test_cbr_model() {
@@ -65,13 +64,20 @@ mod tests {
         "###;
         let cfg = serde_yaml::from_str::<Config>(yaml).unwrap();
         let model = PacketModel::try_from(cfg).unwrap();
-        let pkt = model.get_packet(0);
-        let expected = Packet {
-            seq: 0,
-            size: 100,
-            next_ns: 100_000,
-        };
-        assert_eq!(pkt, expected);
+        // The schedule is the hot-path source of truth: it must agree with
+        // `max_size`
+        let sched = model.schedule();
+        assert_eq!(
+            sched,
+            PacketSchedule::Uniform {
+                next_ns: 100_000,
+                size: 100
+            }
+        );
+        for seq in 0..4u64 {
+            assert_eq!(sched.size(seq), 100);
+        }
+        assert_eq!(sched.next_ns(), 100_000);
         // The receive buffer is sized from `max_size()`: it must match the
         // configured packet size
         assert_eq!(model.max_size(), 100);

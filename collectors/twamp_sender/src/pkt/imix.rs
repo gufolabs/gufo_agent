@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------
 // IMix packet model
 // ---------------------------------------------------------------------
-// Copyright (C) 2021-2026, Gufo Labs
+// Copyright (C) 2021-2027, Gufo Labs
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
-use super::{GetPacket, NS, Packet};
+use super::{NS, PacketSchedule, TrafficModel};
 use common::AgentError;
 use serde::Deserialize;
 use std::convert::TryFrom;
@@ -33,12 +33,11 @@ impl TryFrom<serde_yaml::Value> for ImixModel {
     }
 }
 
-impl GetPacket for ImixModel {
-    fn get_packet(&self, seq: u64) -> Packet {
-        Packet {
-            seq,
-            size: IMIX_SAMPLE[seq as usize % IMIX_SAMPLE_COUNT],
+impl TrafficModel for ImixModel {
+    fn schedule(&self) -> PacketSchedule {
+        PacketSchedule::Table {
             next_ns: self.next_ns,
+            table: IMIX_SAMPLE,
         }
     }
     fn max_size(&self) -> usize {
@@ -66,7 +65,7 @@ const IMIX_ROUND: u64 =
 mod tests {
     use super::*;
     use crate::Config;
-    use crate::pkt::{GetPacket, PacketModel};
+    use crate::pkt::{PacketModel, PacketSchedule};
 
     #[test]
     fn test_imix_model() {
@@ -78,21 +77,26 @@ mod tests {
         "###;
         let cfg = serde_yaml::from_str::<Config>(yaml).unwrap();
         let model = PacketModel::try_from(cfg).unwrap();
+        // The schedule is the hot-path source of truth: it must agree with
+        // `max_size`
+        let sched = model.schedule();
+        assert_eq!(
+            sched,
+            PacketSchedule::Table {
+                next_ns: 233_648,
+                table: IMIX_SAMPLE
+            }
+        );
         // The receive buffer is sized from `max_size()`: it must bound the
         // size of every packet in the sample round
         assert_eq!(model.max_size(), IMIX3);
-        for seq in 0..IMIX_SAMPLE_COUNT {
-            assert!(model.max_size() >= model.get_packet(seq as u64).size);
+        // Two full rounds: the table lookup wraps and stays bounded
+        for seq in 0..2 * IMIX_SAMPLE_COUNT {
+            assert!(model.max_size() >= sched.size(seq as u64));
         }
         for seq in 0..IMIX_SAMPLE_COUNT {
-            let s = seq as u64;
-            let pkt = model.get_packet(s);
-            let expected = Packet {
-                seq: s,
-                size: IMIX_SAMPLE[seq % IMIX_SAMPLE_COUNT],
-                next_ns: 233_648,
-            };
-            assert_eq!(pkt, expected);
+            assert_eq!(sched.size(seq as u64), IMIX_SAMPLE[seq % IMIX_SAMPLE_COUNT]);
         }
+        assert_eq!(sched.next_ns(), 233_648);
     }
 }
