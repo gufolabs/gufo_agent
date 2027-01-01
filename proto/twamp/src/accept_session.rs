@@ -47,6 +47,13 @@ impl FrameReader for AcceptSession {
         // A local cursor over the slice, so the `Buf` read
         // methods below can advance without touching the caller's data
         let mut s = s;
+        // Guard against a truncated control frame: the fixed-width fields
+        // below are read unconditionally, so a buffer shorter than the
+        // frame would panic the task via `Buf::get_*` instead of surfacing
+        // as a parse error
+        if s.len() < AcceptSession::min_size() {
+            return Err(AgentError::FrameError("truncated frame".into()));
+        }
         // Accept, 1 octet
         let accept = s.get_u8();
         // MBZ, 1 octet
@@ -136,5 +143,14 @@ mod tests {
         let res = msg.write_bytes(&mut buf);
         assert!(res.is_ok());
         assert_eq!(buf.split(), BytesMut::from(ACCEPT_SESSION));
+    }
+
+    #[test]
+    fn test_accept_session_parse_truncated() {
+        // A buffer shorter than the fixed-width header must surface as a
+        // parse error, not panic the task via `Buf::get_*`
+        for len in 0..AcceptSession::min_size() {
+            assert!(AcceptSession::parse(&ACCEPT_SESSION[..len]).is_err());
+        }
     }
 }
