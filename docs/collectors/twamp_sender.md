@@ -17,6 +17,8 @@ The collector-specific configuration is:
 | `dscp`           | String  | `be`    | Mark outgoing test packets with appropriate DSCP label                                      |
 | `n_packets`      | Integer |         | Number of packets to send                                                                   |
 | `model`          | String  |         | Traffic model. See for [Traffic Models](#traffic_models) for details.                       |
+| `rcvbuf`         | Integer |         | Optional receive socket buffer size (bytes) for the test data UDP socket (`SO_RCVBUF`)      |
+| `sndbuf`         | Integer |         | Optional send socket buffer size (bytes) for the test data UDP socket (`SO_SNDBUF`)         |
 
 Config example:
 

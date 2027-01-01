@@ -16,6 +16,7 @@ serde = {version = "1.0", features = ["derive"]}
 serde_yaml = "0.9"
 tokio = {version = "=1.55.1"}
 tos = {path = "../../proto/tos"}
+udp = {path = "../../proto/udp"}
 twamp = {path = "../../proto/twamp"}
 
 [lints]
