@@ -1,7 +1,7 @@
 // --------------------------------------------------------------------
 // Gufo Agent: Packet Models
 // --------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // --------------------------------------------------------------------
 
 mod cbr;
@@ -40,6 +40,8 @@ pub enum PacketModel {
 #[enum_dispatch]
 pub trait GetPacket {
     fn get_packet(&self, seq: u64) -> Packet;
+    /// The largest frame (octets) this model produces, before network overhead
+    fn max_size(&self) -> usize;
     fn get_emodel(&self) -> Option<&'static CodecEModel> {
         None
     }

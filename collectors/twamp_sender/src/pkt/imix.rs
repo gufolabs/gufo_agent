@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------
 // IMix packet model
 // ---------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
@@ -41,6 +41,9 @@ impl GetPacket for ImixModel {
             next_ns: self.next_ns,
         }
     }
+    fn max_size(&self) -> usize {
+        IMIX1.max(IMIX2).max(IMIX3)
+    }
 }
 
 /// IMIX iterator.
@@ -75,6 +78,12 @@ mod tests {
         "###;
         let cfg = serde_yaml::from_str::<Config>(yaml).unwrap();
         let model = PacketModel::try_from(cfg).unwrap();
+        // The receive buffer is sized from `max_size()`: it must bound the
+        // size of every packet in the sample round
+        assert_eq!(model.max_size(), IMIX3);
+        for seq in 0..IMIX_SAMPLE_COUNT {
+            assert!(model.max_size() >= model.get_packet(seq as u64).size);
+        }
         for seq in 0..IMIX_SAMPLE_COUNT {
             let s = seq as u64;
             let pkt = model.get_packet(s);

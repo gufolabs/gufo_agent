@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------
 // Constant bitrate Packet Model
 // ---------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
@@ -43,6 +43,9 @@ impl GetPacket for CbrModel {
             next_ns: self.next_ns,
         }
     }
+    fn max_size(&self) -> usize {
+        self.size
+    }
 }
 
 #[cfg(test)]
@@ -69,5 +72,8 @@ mod tests {
             next_ns: 100_000,
         };
         assert_eq!(pkt, expected);
+        // The receive buffer is sized from `max_size()`: it must match the
+        // configured packet size
+        assert_eq!(model.max_size(), 100);
     }
 }

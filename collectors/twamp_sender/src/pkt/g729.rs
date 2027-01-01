@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------
 // G.729 Packet model
 // ---------------------------------------------------------------------
-// Copyright (C) 2021-2023, Gufo Labs
+// Copyright (C) 2021-2026, Gufo Labs
 // See LICENSE for details
 // ---------------------------------------------------------------------
 
@@ -28,13 +28,19 @@ impl TryFrom<serde_yaml::Value> for G729Model {
     }
 }
 
+// IPv4 header (20) + UDP (8) + TWAMP header (12) + 20 octets of payload
+const SIZE: usize = 20 + 8 + 12 + 20;
+
 impl GetPacket for G729Model {
     fn get_packet(&self, seq: u64) -> Packet {
         Packet {
             seq,
-            size: 20 + 8 + 12 + 20,
+            size: SIZE,
             next_ns: NS / 50,
         }
+    }
+    fn max_size(&self) -> usize {
+        SIZE
     }
     fn get_emodel(&self) -> Option<&'static CodecEModel> {
         Some(&G729_CODEC_EMODEL)
@@ -63,5 +69,8 @@ mod tests {
             next_ns: 20_000_000,
         };
         assert_eq!(pkt, expected);
+        // The receive buffer is sized from `max_size()`: it must match the
+        // actual packet size
+        assert_eq!(model.max_size(), SIZE);
     }
 }
